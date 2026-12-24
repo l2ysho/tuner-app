@@ -189,7 +189,7 @@ TEST_CASE("lock has hysteresis around the tolerance edge") {
     }
 }
 
-TEST_CASE("an unvoiced reading drops the lock and restarts the hold timer") {
+TEST_CASE("the lock holds through a dropped hop and the decay of the note") {
     Tuner t;
     double now = 0.0;
     TunerState s;
@@ -198,19 +198,51 @@ TEST_CASE("an unvoiced reading drops the lock and restarts the hold timer") {
     }
     REQUIRE(s.locked);
     s = t.push(unvoiced(), now);
-    CHECK_FALSE(s.locked);
-    CHECK_FALSE(s.idle);
-    CHECK(s.midi == 69);
+    CHECK(s.locked);
+    CHECK_FALSE(s.voiced);
     now += kHopSec;
-    const double replucked = now;
-    for (; now < replucked + 0.19; now += kHopSec) {
+    s = t.push(voiced(440.0f), now);
+    CHECK(s.locked);
+
+    const double lastVoiced = now;
+    for (now += kHopSec; now < lastVoiced + 0.99; now += kHopSec) {
+        s = t.push(unvoiced(), now);
+        CHECK(s.locked);
+    }
+    s = t.push(unvoiced(), lastVoiced + 1.01);
+    CHECK(s.idle);
+    CHECK_FALSE(s.locked);
+}
+
+TEST_CASE("a held lock does not survive a new target or a new reference") {
+    Tuner t;
+    double now = 0.0;
+    TunerState s;
+    for (; now < 0.3; now += kHopSec) {
         s = t.push(voiced(440.0f), now);
+    }
+    s = t.push(unvoiced(), now);
+    REQUIRE(s.locked);
+    now += kHopSec;
+
+    SECTION("another note") {
+        for (int i = 0; i < 5; ++i, now += kHopSec) {
+            s = t.push(voiced(493.883f), now);
+        }
+        CHECK(s.midi == 71);
         CHECK_FALSE(s.locked);
     }
-    for (; now < replucked + 0.25; now += kHopSec) {
-        s = t.push(voiced(440.0f), now);
+    SECTION("the same note out of tune") {
+        for (int i = 0; i < 10; ++i, now += kHopSec) {
+            s = t.push(voiced(detuned(440.0f, 12.0f)), now);
+        }
+        CHECK_FALSE(s.locked);
     }
-    CHECK(s.locked);
+    SECTION("reference changed") {
+        t.setReference(442.0f);
+        s = t.push(unvoiced(), now);
+        CHECK_FALSE(s.locked);
+    }
 }
 
 TEST_CASE("tolerance setting controls the lock") {

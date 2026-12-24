@@ -35,11 +35,13 @@ int main() {
     for (const auto algorithm : {TDSP_ALGORITHM_MPM, TDSP_ALGORITHM_YIN}) {
         tdsp_detector *detector = tdsp_detector_create(algorithm, nullptr);
         tdsp_tuner *tuner = tdsp_tuner_create(nullptr);
+        tdsp_highpass *filter = tdsp_highpass_create(48000.0f, 35.0f);
         tdsp_tuner_set_tuning(tuner, strings, 6);
 
         gAllocations = 0;
         gCounting = true;
         for (int i = 0; i < 20; ++i) {
+            tdsp_highpass_process(filter, signal.data(), 512);
             const tdsp_pitch p = tdsp_detector_process(detector, signal.data(), signal.size());
             tdsp_tuner_push(tuner, p, i * 0.01);
         }
@@ -50,6 +52,7 @@ int main() {
                          algorithm, gAllocations);
             ++failures;
         }
+        tdsp_highpass_destroy(filter);
         tdsp_tuner_destroy(tuner);
         tdsp_detector_destroy(detector);
     }

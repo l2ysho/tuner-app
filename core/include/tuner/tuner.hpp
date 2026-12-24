@@ -29,7 +29,7 @@ struct TunerState {
     float hz = 0.0f;
     float cents = 0.0f;
     bool voiced = false;
-    bool locked = false;
+    bool locked = false; // holds through unvoiced readings until idle
     bool idle = true;
 };
 
