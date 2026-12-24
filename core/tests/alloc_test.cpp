@@ -13,11 +13,15 @@ bool gCounting = false;
 int gAllocations = 0;
 } // namespace
 
-void *operator new(std::size_t size) {
+// The nothrow form must be replaced too: ASan on Linux rejects its own new paired with our delete.
+void *operator new(std::size_t size, const std::nothrow_t &) noexcept {
     if (gCounting) {
         ++gAllocations;
     }
-    if (void *p = std::malloc(size == 0 ? 1 : size)) {
+    return std::malloc(size == 0 ? 1 : size);
+}
+void *operator new(std::size_t size) {
+    if (void *p = operator new(size, std::nothrow)) {
         return p;
     }
     throw std::bad_alloc();
