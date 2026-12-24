@@ -5,6 +5,7 @@ import TunerCore
 struct ControlBar: View {
     let a4: Int
     let tuning: Tuning
+    let accidentals: Accidentals
     let onReference: () -> Void
     let onTuning: () -> Void
     let onSettings: () -> Void
@@ -25,14 +26,17 @@ struct ControlBar: View {
                     }
                     .frame(width: size, height: size)
                     .glassEffect(.regular.interactive(), in: .circle)
+                    // Glass is not hit-testable: without a shape only the text takes taps.
+                    .contentShape(.circle)
                 }
+                .accessibilityShowsLargeContentViewer { Text("A4 \(a4) Hz") }
                 .accessibilityLabel("Reference pitch, \(a4) hertz")
 
                 Button(action: onTuning) {
                     HStack(spacing: 10) {
                         Text(tuning.name)
                             .font(Typeface.ui(16, .semibold, relativeTo: .callout))
-                        Text(tuning.compactLetters)
+                        Text(tuning.compactLetters(accidentals))
                             .font(Typeface.mono(12, .regular, relativeTo: .caption))
                             .tracking(0.7)
                             .foregroundStyle(Palette.mutedText)
@@ -45,7 +49,9 @@ struct ControlBar: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: size)
                     .glassEffect(.regular.interactive(), in: .capsule)
+                    .contentShape(.capsule)
                 }
+                .accessibilityShowsLargeContentViewer { Text(tuning.name) }
                 .accessibilityLabel("Tuning, \(tuning.instrument.title) \(tuning.name)")
 
                 Button(action: onSettings) {
@@ -53,11 +59,15 @@ struct ControlBar: View {
                         .frame(width: 21, height: 21)
                         .frame(width: size, height: size)
                         .glassEffect(.regular.interactive(), in: .circle)
+                        .contentShape(.circle)
                 }
+                .accessibilityShowsLargeContentViewer { Label("Settings", systemImage: "slider.horizontal.3") }
                 .accessibilityLabel("Settings")
             }
             .buttonStyle(.plain)
             .foregroundStyle(Palette.ink)
+            // The bar has a fixed height; larger sizes get the large content viewer on touch and hold.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
     }
 }

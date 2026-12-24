@@ -46,17 +46,19 @@ public struct TunerDisplay: Sendable, Equatable {
             letter = "–"
             octave = ""
         } else {
-            let name = NoteName(midi: reading.midi, accidentals: accidentals)
+            let name = NoteName(midi: reading.midi, accidentals: tuning.spelling(accidentals))
             letter = name.letter
             octave = String(name.octave)
         }
 
         let magnitude = abs(rounded)
+        // The dial ends at ±50; do not pass that off as the real distance.
+        let offDial = abs(reading.cents) > 50.5
         switch state {
         case .idle: status = allTuned ? "ALL TUNED" : tuning.isChromatic ? "PLAY A NOTE" : "PLAY A STRING"
         case .inTune: status = "IN TUNE"
-        case .flat: status = "−\(magnitude)¢  ▲"
-        case .sharp: status = "+\(magnitude)¢  ▼"
+        case .flat: status = (offDial ? ">50¢" : "−\(magnitude)¢") + "  ▲"
+        case .sharp: status = (offDial ? ">50¢" : "+\(magnitude)¢") + "  ▼"
         }
 
         let locked = state == .inTune
@@ -81,11 +83,12 @@ public struct TunerDisplay: Sendable, Equatable {
             activeString = nil
         }
 
+        let spoken = offDial ? "more than 50" : String(magnitude)
         switch state {
         case .idle: accessibilityLabel = allTuned ? "All strings tuned." : "No note. \(status.capitalized)."
         case .inTune: accessibilityLabel = "\(letter) \(octave), in tune"
-        case .flat: accessibilityLabel = "\(letter) \(octave), \(magnitude) cents flat, tune up"
-        case .sharp: accessibilityLabel = "\(letter) \(octave), \(magnitude) cents sharp, tune down"
+        case .flat: accessibilityLabel = "\(letter) \(octave), \(spoken) cents flat, tune up"
+        case .sharp: accessibilityLabel = "\(letter) \(octave), \(spoken) cents sharp, tune down"
         }
     }
 }

@@ -5,7 +5,7 @@ import TunerCore
 /// SwiftUI previews.
 public struct TunerPreview: View {
     public enum State: String, CaseIterable, Sendable {
-        case flat, sharp, inTune, idle, allTuned, chromatic, strobe
+        case flat, sharp, inTune, idle, allTuned, chromatic, strobe, halfStepDown
     }
 
     @SwiftUI.State private var model: TunerModel
@@ -29,6 +29,8 @@ public struct TunerPreview: View {
             model.tuningID = Tuning.chromatic.id
         case .strobe:
             model.strobe = true
+        case .halfStepDown:
+            model.tuningID = "guitar.halfDown"
         default:
             break
         }
@@ -55,6 +57,10 @@ public struct TunerPreview: View {
         case .inTune:
             TunerReading(
                 midi: 50, stringIndex: 2, hz: 146.92, cents: 1, voiced: true, locked: true,
+                idle: false, rmsDb: -20)
+        case .halfStepDown:
+            TunerReading(
+                midi: 44, stringIndex: 1, hz: 110, cents: 100, voiced: true, locked: false,
                 idle: false, rmsDb: -20)
         case .idle, .allTuned:
             .idle

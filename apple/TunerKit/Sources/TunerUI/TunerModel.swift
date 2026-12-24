@@ -33,13 +33,17 @@ public final class TunerModel {
     }
     var a4: Int {
         didSet {
+            guard a4 != oldValue else { return }
             defaults.set(a4, forKey: Keys.a4)
+            // Every target moved, so no string is tuned any more.
+            tunedStrings = []
             pushConfig()
         }
     }
     var toleranceCents: Int {
         didSet {
             defaults.set(toleranceCents, forKey: Keys.tolerance)
+            if toleranceCents < oldValue { tunedStrings = [] }
             pushConfig()
         }
     }
@@ -84,6 +88,12 @@ public final class TunerModel {
     private(set) var micAccess: MicAccess = .undetermined
     var micSkipped = false
     private(set) var audioUnavailable = false
+    /// The system does not say when a busy input is free again, so a failed start is retried.
+    @ObservationIgnored var audioRetryDelay = Duration.seconds(2)
+    @ObservationIgnored private var audioRetry: Task<Void, Never>?
+    @ObservationIgnored private var leftAt: Date?
+    /// After this long away the strings have drifted and the green dots mean nothing.
+    static let tunedStringsLifetime: TimeInterval = 10 * 60
 
     let demo: DemoSignal?
     /// Set by TunerPreview: no time-based animation, so snapshots match across machines.
@@ -109,14 +119,6 @@ public final class TunerModel {
 
     var showsTuner: Bool {
         demo != nil || micAccess == .granted || (micAccess == .denied && micSkipped)
-    }
-
-    /// Replaces the status line when no audio can arrive.
-    var statusOverride: String? {
-        if demo != nil { return nil }
-        if micAccess == .denied { return "MICROPHONE OFF" }
-        if audioUnavailable { return "NO MICROPHONE INPUT" }
-        return nil
     }
 
     /// `makeMicrophone` and `permission` come from TunerAudio in the app; `demo` replaces the
@@ -177,12 +179,6 @@ public final class TunerModel {
         if granted, isActive { startAudio() }
     }
 
-    func openSystemSettings() {
-        if let url = URL(string: UIApplication.openSettingsURLString) {
-            UIApplication.shared.open(url)
-        }
-    }
-
     // MARK: Lifecycle
 
     /// Takes the app-wide phase: on iPad one window going to the background must not stop the
@@ -191,15 +187,19 @@ public final class TunerModel {
         if phase == .active { sceneBecameActive() } else { sceneLeftActive() }
     }
 
-    func sceneBecameActive() {
+    func sceneBecameActive(now: Date = .now) {
         isActive = true
+        if let leftAt, now.timeIntervalSince(leftAt) > Self.tunedStringsLifetime { tunedStrings = [] }
+        leftAt = nil
         refreshMicAccess()
         startAudio()
         updateIdleTimer()
     }
 
-    func sceneLeftActive() {
+    func sceneLeftActive(now: Date = .now) {
         isActive = false
+        if leftAt == nil { leftAt = now }
+        audioRetry?.cancel()
         engine.stop()
         interruptIntonation()
         resetReading()
@@ -213,12 +213,18 @@ public final class TunerModel {
             try? engine.start(SyntheticSource(demo))
             return
         }
+        audioRetry?.cancel()
         guard micAccess == .granted else { return }
         do {
             try engine.start(microphoneSource())
             audioUnavailable = false
         } catch {
             audioUnavailable = true
+            audioRetry = Task { [weak self, audioRetryDelay] in
+                try? await Task.sleep(for: audioRetryDelay)
+                guard !Task.isCancelled, let self, isActive else { return }
+                startAudio()
+            }
         }
     }
 
@@ -233,6 +239,7 @@ public final class TunerModel {
     private func handle(_ event: AudioSourceEvent) {
         switch event {
         case .interrupted:
+            audioRetry?.cancel()
             engine.stop()
             interruptIntonation()
             resetReading()
@@ -258,13 +265,15 @@ public final class TunerModel {
         guard session == engine.session else { return }
         if var check = intonationCheck {
             let step = check.status.step
-            check.push(cents: new.cents, voiced: new.voiced, time: ProcessInfo.processInfo.systemUptime)
+            check.push(
+                cents: new.cents, midi: new.midi, voiced: new.voiced, time: ProcessInfo.processInfo.systemUptime)
             intonationCheck = check
             // The fretted note must not inherit the harmonic's smoothed value.
             if check.status.step != step { engine.resetSmoothing() }
             if check.status != intonation { intonation = check.status }
         }
-        if new.locked, !latest.locked, new.stringIndex >= 0 {
+        // A fretted note in the intonation check says nothing about the open string.
+        if new.locked, !latest.locked, new.stringIndex >= 0, intonationCheck == nil {
             tunedStrings.insert(new.stringIndex)
         }
         latest = new
@@ -282,7 +291,7 @@ public final class TunerModel {
             PipelineConfig(
                 strings: tuning.frequencies(a4: Float(a4)), a4: Float(a4),
                 tolerance: Float(toleranceCents), manualString: manualString ?? -1,
-                minHz: tuning.instrument.minHz))
+                minHz: tuning.minHz(a4: Float(a4))))
     }
 
     private func updateIdleTimer() {
@@ -304,6 +313,35 @@ public final class TunerModel {
         static let strobe = "strobe"
         static let appearance = "appearance"
         static let customTunings = "customTunings"
+    }
+}
+
+// MARK: Missing audio
+
+extension TunerModel {
+    /// Replaces the status line when no audio can arrive.
+    var statusOverride: String? {
+        if demo != nil { return nil }
+        if micAccess == .denied { return "MICROPHONE OFF" }
+        if audioUnavailable { return "NO MICROPHONE INPUT" }
+        return nil
+    }
+
+    /// Spoken instead of "No note. Play a string." while no audio can arrive.
+    var accessibilityStatusOverride: String? {
+        guard statusOverride != nil else { return nil }
+        return micAccess == .denied ? "Microphone is off" : "No microphone input"
+    }
+
+    /// Tap on the status line while it says why there is no audio.
+    func resolveMissingAudio() {
+        if micAccess == .denied { micSkipped = false } else { startAudio() }
+    }
+
+    func openSystemSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url)
+        }
     }
 }
 

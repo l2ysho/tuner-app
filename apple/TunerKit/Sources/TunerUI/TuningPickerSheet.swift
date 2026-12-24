@@ -49,7 +49,9 @@ struct TuningPickerSheet: View {
             }
             .background(Palette.panel)
             .navigationDestination(item: $editing) { edit in
-                TuningEditor(original: edit.tuning, isNew: edit.isNew, accidentals: model.accidentals) { saved in
+                TuningEditor(
+                    original: edit.tuning, isNew: edit.isNew, accidentals: edit.tuning.spelling(model.accidentals)
+                ) { saved in
                     model.saveCustomTuning(saved)
                     selection = saved.id
                 }
@@ -107,7 +109,7 @@ struct TuningPickerSheet: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(tuning.name)
                         .font(Typeface.ui(17, selected ? .bold : .medium, relativeTo: .body))
-                    Text(tuning.spacedLetters)
+                    Text(tuning.spacedLetters(model.accidentals))
                         .font(Typeface.mono(12, .regular, relativeTo: .caption))
                         .tracking(1)
                         .foregroundStyle(Palette.mutedText)

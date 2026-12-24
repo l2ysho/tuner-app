@@ -5,6 +5,9 @@ struct SettingsSheet: View {
     @Bindable var model: TunerModel
     @Environment(\.dismiss) private var dismiss
 
+    /// App Review guideline 5.1.1 wants the policy reachable inside the app.
+    private static let privacyPolicy = URL(string: "https://github.com/l2ysho/tuner-app/blob/main/PRIVACY.md")!
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -62,6 +65,23 @@ struct SettingsSheet: View {
                     }
                     toggleRow("Keep screen awake", isOn: $model.keepAwake)
 
+                    section("ABOUT")
+                    Link(destination: Self.privacyPolicy) {
+                        HStack {
+                            Text("Privacy policy").font(Typeface.ui(17, .medium, relativeTo: .body))
+                            Spacer()
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Palette.mutedText)
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Palette.ink)
+                        .frame(minHeight: 60)
+                        .contentShape(.rect)
+                        .overlay(alignment: .bottom) { hairline }
+                    }
+                    .buttonStyle(.plain)
+
                     CapsLabel(text: "NO ADS · NO TRACKING · NO ACCOUNT", size: 11)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 40)
@@ -91,13 +111,13 @@ struct SettingsSheet: View {
     }
 
     private var referenceRow: some View {
-        HStack {
-            Text("A4 pitch").font(Typeface.ui(17, .medium, relativeTo: .body))
-            Spacer()
+        AdaptiveRow(title: "A4 pitch") {
             HStack(spacing: 4) {
                 stepButton("−", label: "Lower A4", delta: -1)
                 Text("\(model.a4) Hz")
                     .font(Typeface.mono(16, .semibold, relativeTo: .callout))
+                    .lineLimit(1)
+                    .fixedSize()
                     .frame(minWidth: 76)
                     .contentTransition(.numericText())
                     .accessibilityHidden(true)

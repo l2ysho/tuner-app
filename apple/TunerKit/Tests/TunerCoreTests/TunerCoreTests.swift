@@ -20,8 +20,8 @@ private func sine(_ hz: Double, sampleRate: Double, count: Int, start: Int = 0) 
         #expect(!Tuning.presets(for: instrument).isEmpty)
     }
     #expect(Set(Tuning.all.map(\.id)).count == Tuning.all.count)
-    #expect(Tuning.standard.compactLetters == "EADGBE")
-    #expect(Tuning.with(id: "guitar.halfDown")?.spacedLetters == "E♭ A♭ D♭ G♭ B♭ E♭")
+    #expect(Tuning.standard.compactLetters(.sharps) == "EADGBE")
+    #expect(Tuning.with(id: "guitar.halfDown")?.spacedLetters(.sharps) == "E♭ A♭ D♭ G♭ B♭ E♭")
 }
 
 @Test func frequenciesFollowReference() {
@@ -34,7 +34,7 @@ private func sine(_ hz: Double, sampleRate: Double, count: Int, start: Int = 0) 
     let pipeline = PitchPipeline(sampleRate: 48000)
     pipeline.setStrings(Tuning.standard.frequencies(a4: 440))
     let samples = sine(110 * pow(2, -10.0 / 1200), sampleRate: 48000, count: PitchPipeline.windowSize)
-    let reading = samples.withUnsafeBufferPointer { pipeline.process($0, timestamp: 0) }
+    let reading = samples.withUnsafeBufferPointer { pipeline.process($0, filtered: $0, timestamp: 0) }
     #expect(reading.voiced)
     #expect(reading.stringIndex == 1)
     #expect(reading.midi == 45)
@@ -44,7 +44,7 @@ private func sine(_ hz: Double, sampleRate: Double, count: Int, start: Int = 0) 
 @Test func silenceIsUnvoiced() {
     let pipeline = PitchPipeline(sampleRate: 48000)
     let samples = [Float](repeating: 0, count: PitchPipeline.windowSize)
-    let reading = samples.withUnsafeBufferPointer { pipeline.process($0, timestamp: 0) }
+    let reading = samples.withUnsafeBufferPointer { pipeline.process($0, filtered: $0, timestamp: 0) }
     #expect(!reading.voiced)
     #expect(reading.idle)
 }
@@ -97,5 +97,6 @@ private func sine(_ hz: Double, sampleRate: Double, count: Int, start: Int = 0) 
     #expect(!Tuning.standard.isCustom)
     let decoded = try JSONDecoder().decode([Tuning].self, from: JSONEncoder().encode([tuning]))
     #expect(decoded == [tuning])
-    #expect(decoded[0].spacedLetters == "D A D F♯ A D")
+    #expect(decoded[0].spacedLetters(.sharps) == "D A D F♯ A D")
+    #expect(decoded[0].spacedLetters(.flats) == "D A D G♭ A D")
 }

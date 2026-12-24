@@ -38,8 +38,8 @@ public enum Instrument: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
-    /// Lowest pitch the detector looks for. Bass needs a longer lag range; chromatic covers both.
-    public var minHz: Float { self == .bass || self == .chromatic ? 28 : 50 }
+    /// Bass needs a longer lag range; chromatic covers both. `Tuning.minHz` goes lower for custom tunings.
+    var defaultMinHz: Float { self == .bass || self == .chromatic ? 28 : 50 }
 }
 
 public struct Tuning: Identifiable, Hashable, Codable, Sendable {
@@ -67,14 +67,40 @@ public struct Tuning: Identifiable, Hashable, Codable, Sendable {
 
     public func frequencies(a4: Float) -> [Float] { notes.map { midiToHz($0, a4: a4) } }
 
-    public func noteNames(_ accidentals: Accidentals? = nil) -> [NoteName] {
-        notes.map { NoteName(midi: $0, accidentals: accidentals ?? self.accidentals) }
+    public func noteNames(_ accidentals: Accidentals) -> [NoteName] {
+        notes.map { NoteName(midi: $0, accidentals: accidentals) }
     }
 
+    /// Down-tuned presets are always spelled with flats (nobody calls E♭ tuning "D♯"); every other
+    /// tuning follows the user's setting. One rule, so the dial, keys and labels agree.
+    public func spelling(_ setting: Accidentals) -> Accidentals { accidentals == .flats ? .flats : setting }
+
     /// "E A D G B E" style label.
-    public var spacedLetters: String { noteNames().map(\.letter).joined(separator: " ") }
+    public func spacedLetters(_ setting: Accidentals) -> String {
+        noteNames(spelling(setting)).map(\.letter).joined(separator: " ")
+    }
     /// "EADGBE" style label.
-    public var compactLetters: String { noteNames().map(\.letter).joined() }
+    public func compactLetters(_ setting: Accidentals) -> String {
+        noteNames(spelling(setting)).map(\.letter).joined()
+    }
+
+    /// Lowest pitch the detector looks for: two semitones under the lowest string, so a slack string
+    /// still reads.
+    public func minHz(a4: Float) -> Float {
+        guard let lowest = notes.min() else { return instrument.defaultMinHz }
+        return min(instrument.defaultMinHz, midiToHz(lowest - 2, a4: a4))
+    }
+
+    /// A0. Below it the ~85 ms analysis window holds too few periods.
+    public static let lowestNote = 21
+
+    /// Notes the editor offers for one string: an octave around the instrument's own tuning, but
+    /// nothing the detector cannot hear.
+    public func editableRange(string index: Int) -> ClosedRange<Int> {
+        let base = Tuning.presets(for: instrument).first { $0.notes.count == notes.count } ?? self
+        let reference = base.notes[index]
+        return max(Self.lowestNote, reference - 12)...(reference + 12)
+    }
 }
 
 extension Tuning {
@@ -110,8 +136,12 @@ extension Tuning {
     public static let chromatic = Tuning(id: "chromatic", name: "Chromatic", instrument: .chromatic, notes: [])
 
     /// A user tuning starts from the instrument's standard tuning.
-    public static func custom(name: String, instrument: Instrument, notes: [Int]) -> Tuning {
-        Tuning(id: "custom.\(UUID().uuidString)", name: name, instrument: instrument, notes: notes)
+    public static func custom(
+        name: String, instrument: Instrument, notes: [Int], accidentals: Accidentals = .sharps
+    ) -> Tuning {
+        Tuning(
+            id: "custom.\(UUID().uuidString)", name: name, instrument: instrument, notes: notes,
+            accidentals: accidentals)
     }
 
     public var isCustom: Bool { id.hasPrefix("custom.") }

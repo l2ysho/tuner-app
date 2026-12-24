@@ -23,6 +23,7 @@ public struct PipelineConfig: Sendable, Equatable {
 /// Everything under `queue` (pipeline, timer, pumping) is confined to that serial queue.
 /// Sources are started and stopped from the main actor.
 public final class TunerEngine: @unchecked Sendable {
+    /// At 44.1 and 48 kHz; scales with the window at higher rates.
     public static let hop = 512
 
     private let queue = DispatchQueue(label: "tuner.analysis", qos: .userInteractive)
@@ -57,7 +58,8 @@ public final class TunerEngine: @unchecked Sendable {
             pumped = source
             let pipeline = PitchPipeline(sampleRate: sampleRate, minHz: config?.minHz ?? 50)
             if let config { Self.configure(pipeline, from: nil, to: config) }
-            analyzer = Analyzer(ring: ring, pipeline: pipeline, hop: Self.hop)
+            analyzer = Analyzer(
+                ring: ring, pipeline: pipeline, hop: Self.hop * PitchPipeline.rateFactor(sampleRate))
 
             let timer = DispatchSource.makeTimerSource(queue: queue)
             timer.schedule(deadline: .now(), repeating: .milliseconds(5), leeway: .milliseconds(1))

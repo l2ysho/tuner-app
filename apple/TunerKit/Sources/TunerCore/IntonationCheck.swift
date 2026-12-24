@@ -22,6 +22,8 @@ public struct IntonationCheck: Sendable {
         public var progress: Double
         /// After a capture the string has to go quiet before the next one starts.
         public var waitingForSilence: Bool
+        /// The last note was not this string's note, so it was not captured.
+        public var offTarget = false
 
         public var difference: Float? {
             guard let harmonicCents, let frettedCents else { return nil }
@@ -38,6 +40,8 @@ public struct IntonationCheck: Sendable {
     public static let settleSec = 0.3
     public static let captureSec = 0.6
     public static let okCents: Float = 2
+    /// Further off than this it is another string or an untuned one, not an intonation error.
+    public static let maxCents: Float = 45
     /// One unvoiced hop inside a ringing note is not silence.
     public static let silenceSec = 0.2
 
@@ -48,10 +52,13 @@ public struct IntonationCheck: Sendable {
     private var silentSince: Double?
     private var sum: Float = 0
     private var count = 0
+    private var captureMidi: Int?
+    private var harmonicMidi: Int?
 
     public init() {}
 
-    public mutating func push(cents: Float, voiced: Bool, time: Double) {
+    /// `midi` is the matched note: in chromatic mode both captures must be the same one.
+    public mutating func push(cents: Float, midi: Int = 0, voiced: Bool, time: Double) {
         guard status.step != .done else { return }
         guard voiced else {
             let since = silentSince ?? time
@@ -62,6 +69,14 @@ public struct IntonationCheck: Sendable {
         }
         silentSince = nil
         if status.waitingForSilence { return }
+        let expected = harmonicMidi ?? captureMidi ?? midi
+        guard abs(cents) <= Self.maxCents, midi == expected else {
+            resetCapture()
+            status.offTarget = true
+            return
+        }
+        status.offTarget = false
+        captureMidi = midi
         let since = voicedSince ?? time
         voicedSince = since
         let elapsed = time - since - Self.settleSec
@@ -74,6 +89,7 @@ public struct IntonationCheck: Sendable {
         let mean = sum / Float(count)
         if status.step == .harmonic {
             status.harmonicCents = mean
+            harmonicMidi = midi
             status.step = .fretted
             status.waitingForSilence = true
         } else {
@@ -93,6 +109,7 @@ public struct IntonationCheck: Sendable {
 
     private mutating func resetCapture() {
         voicedSince = nil
+        captureMidi = nil
         sum = 0
         count = 0
         status.progress = 0

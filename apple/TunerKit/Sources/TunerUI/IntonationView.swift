@@ -15,7 +15,8 @@ struct IntonationView: View {
                         .padding(.top, 8)
                         .padding(.bottom, 10)
                     StringKeys(
-                        names: model.tuning.noteNames(model.accidentals), active: string, manual: string,
+                        names: model.tuning.noteNames(model.tuning.spelling(model.accidentals)), active: string,
+                        manual: string,
                         tuned: [], height: 52
                     ) { index in
                         string = index
@@ -39,10 +40,14 @@ struct IntonationView: View {
                     result(status)
                 }
 
-                Text("Tune the open string first. Hold each note steady until its bar fills.")
-                    .font(Typeface.ui(14, .regular, relativeTo: .footnote))
-                    .foregroundStyle(Palette.mutedText)
-                    .padding(.top, 20)
+                Text(
+                    status?.offTarget == true
+                        ? "That is not this string’s note. Check the string and tune it open first."
+                        : "Tune the open string first. Hold each note steady until its bar fills."
+                )
+                .font(Typeface.ui(14, .regular, relativeTo: .footnote))
+                .foregroundStyle(status?.offTarget == true ? Palette.sharpText : Palette.mutedText)
+                .padding(.top, 20)
             }
             .padding(.horizontal, 20)
         }
@@ -71,6 +76,7 @@ struct IntonationView: View {
             HStack {
                 Text("\(number)")
                     .font(Typeface.mono(13, .semibold, relativeTo: .footnote))
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .frame(width: 24, height: 24)
                     .background(active ? Palette.ink : Palette.body, in: .circle)
                     .foregroundStyle(active ? Palette.panel : Palette.ink)
@@ -78,6 +84,8 @@ struct IntonationView: View {
                 Spacer()
                 if let value {
                     Text(Self.signed(value)).font(Typeface.mono(15, .semibold, relativeTo: .callout))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                 }
             }
             if active {

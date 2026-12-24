@@ -10,6 +10,7 @@ public final class MicrophoneSource: AudioSource {
     private var engine = AVAudioEngine()
     private var sinkNode: AVAudioSinkNode?
     private var observers: [NSObjectProtocol] = []
+    private var sessionActive = false
 
     public enum Failure: Error { case noInput }
 
@@ -42,12 +43,23 @@ public final class MicrophoneSource: AudioSource {
 
     public func start(into ring: SampleRing) throws -> Double {
         stop()
+        do {
+            return try startEngine(into: ring)
+        } catch {
+            // Do not keep other apps' audio silenced when we cannot listen.
+            stop()
+            throw error
+        }
+    }
+
+    private func startEngine(into ring: SampleRing) throws -> Double {
         let session = AVAudioSession.sharedInstance()
         // .measurement turns off the input processing (AGC, noise suppression) that skews pitch.
         try session.setCategory(.record, mode: .measurement)
         try? session.setPreferredSampleRate(48_000)
         try? session.setPreferredIOBufferDuration(0.005)
         try session.setActive(true)
+        sessionActive = true
 
         let input = engine.inputNode
         let sampleRate = input.inputFormat(forBus: 0).sampleRate
@@ -70,6 +82,9 @@ public final class MicrophoneSource: AudioSource {
             engine.disconnectNodeInput(sinkNode)
             engine.detach(sinkNode)
             self.sinkNode = nil
+        }
+        if sessionActive {
+            sessionActive = false
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }

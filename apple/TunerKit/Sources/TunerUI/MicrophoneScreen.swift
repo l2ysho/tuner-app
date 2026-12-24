@@ -9,34 +9,46 @@ struct MicrophoneScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer()
-            icon
-            Text(denied ? "Microphone is off" : "Let’s hear your guitar")
-                .font(Typeface.ui(30, .bold, relativeTo: .largeTitle))
-                .tracking(-0.6)
-                .multilineTextAlignment(.center)
-                .padding(.top, 36)
-            Text(
-                denied
-                    ? "The tuner can’t hear anything. Turn on Microphone for this app in Settings, then come back."
-                    : "The tuner listens through the microphone to find the note you play."
-            )
-            .font(Typeface.ui(16, .medium, relativeTo: .callout))
-            .foregroundStyle(Palette.secondaryText)
-            .multilineTextAlignment(.center)
-            .lineSpacing(4)
-            .frame(maxWidth: 300)
-            .padding(.top, 12)
-            CapsLabel(text: denied ? "SETTINGS → PRIVACY → MICROPHONE" : "NOTHING IS RECORDED OR SENT", size: 11)
-                .padding(.top, 14)
-            Spacer()
+            // Scrolls only when large text does not fit; otherwise the content sits centred.
+            ScrollView {
+                VStack(spacing: 0) {
+                    icon
+                    Text(denied ? "Microphone is off" : "Let’s hear your guitar")
+                        .font(Typeface.ui(30, .bold, relativeTo: .largeTitle))
+                        .tracking(-0.6)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 36)
+                    Text(
+                        denied
+                            ? "The tuner can’t hear anything. Turn on Microphone for this app in Settings, then come back."
+                            : "The tuner listens through the microphone to find the note you play."
+                    )
+                    .font(Typeface.ui(16, .medium, relativeTo: .callout))
+                    .foregroundStyle(Palette.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(4)
+                    .frame(maxWidth: 300)
+                    .padding(.top, 12)
+                    CapsLabel(
+                        text: denied ? "SETTINGS → PRIVACY → MICROPHONE" : "NOTHING IS RECORDED OR SENT", size: 11
+                    )
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 14)
+                }
+                .padding(.horizontal, 28)
+                .frame(maxWidth: .infinity)
+            }
+            .defaultScrollAnchor(.center, for: .alignment)
+            .scrollBounceBehavior(.basedOnSize)
+            // Full width, so the scroll view does not clip the outer ticks.
+            .padding(.horizontal, -28)
             Button(action: onPrimary) {
                 // "Continue", not "Allow": App Review rejects pre-prompt buttons that mimic the system prompt.
                 Text(denied ? "Open Settings" : "Continue")
                     .font(Typeface.ui(17, .semibold, relativeTo: .body))
                     .foregroundStyle(Palette.panel)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 56)
+                    .frame(minHeight: 56)
                     .background(Palette.ink, in: .capsule)
             }
             .buttonStyle(.plain)
@@ -45,7 +57,7 @@ struct MicrophoneScreen: View {
                     .font(Typeface.ui(15, .medium, relativeTo: .subheadline))
                     .underline()
                     .foregroundStyle(Palette.ink)
-                    .frame(height: 44)
+                    .frame(minHeight: 44)
                     .padding(.top, 8)
             }
         }

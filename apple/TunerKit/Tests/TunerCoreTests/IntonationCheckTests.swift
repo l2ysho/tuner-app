@@ -4,10 +4,12 @@ import Testing
 
 private let hop = 0.01
 
-private func play(_ check: inout IntonationCheck, cents: Float, seconds: Double, from start: Double) -> Double {
+private func play(
+    _ check: inout IntonationCheck, cents: Float, midi: Int = 40, seconds: Double, from start: Double
+) -> Double {
     var t = start
     while t < start + seconds {
-        check.push(cents: cents, voiced: true, time: t)
+        check.push(cents: cents, midi: midi, voiced: true, time: t)
         t += hop
     }
     return t
@@ -83,4 +85,29 @@ private func silence(_ check: inout IntonationCheck, at start: Double, seconds: 
     _ = play(&check, cents: 0, seconds: hop, from: t + 30)
     #expect(check.status.step == .harmonic)
     #expect(check.status.progress == 0)
+}
+
+@Test func anotherStringIsNotCaptured() {
+    var check = IntonationCheck()
+    var t = play(&check, cents: 500, seconds: 2.0, from: 0)
+    #expect(check.status.step == .harmonic)
+    #expect(check.status.harmonicCents == nil)
+    #expect(check.status.offTarget)
+
+    t = silence(&check, at: t)
+    _ = play(&check, cents: 3, seconds: 1.0, from: t)
+    #expect(check.status.step == .fretted)
+    #expect(!check.status.offTarget)
+}
+
+@Test func chromaticModeComparesTheSameNoteOnly() {
+    var check = IntonationCheck()
+    var t = play(&check, cents: 0, midi: 52, seconds: 1.0, from: 0)
+    t = silence(&check, at: t)
+    t = play(&check, cents: 4, midi: 57, seconds: 1.0, from: t)
+    #expect(check.status.step == .fretted)
+    #expect(check.status.offTarget)
+    t = silence(&check, at: t)
+    _ = play(&check, cents: 4, midi: 52, seconds: 1.0, from: t)
+    #expect(check.status.verdict == .moveSaddleBack)
 }

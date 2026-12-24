@@ -5,12 +5,16 @@ public struct ScreenLayout: Sendable, Equatable {
     public let dialWidth: CGFloat
     public let keysWidth: CGFloat
     public let keyHeight: CGFloat
+    /// iPad and an open iPhone Duo.
+    public let isWide: Bool
     public var dialScale: CGFloat { dialWidth / 350 }
 
     public init(width: CGFloat) {
-        if width < 600 {
-            dialWidth = min(350, width - 40)
-            keysWidth = width - 40
+        isWide = width >= 600
+        if !isWide {
+            // The first layout pass can propose zero width.
+            keysWidth = max(0, width - 40)
+            dialWidth = min(350, keysWidth)
             keyHeight = 64
         } else {
             dialWidth = min(width * 0.62, 520)

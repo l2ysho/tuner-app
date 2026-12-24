@@ -49,7 +49,10 @@ private func display(_ r: TunerReading, manual: Int? = nil, accidentals: Acciden
 @Test func centsAreClampedToTheDial() {
     let d = display(reading(cents: -80))
     #expect(d.ticks.filter(\.lit).count == 10)
-    #expect(d.status == "−50¢  ▲")
+    #expect(d.status == ">50¢  ▲")
+    #expect(d.accessibilityLabel == "A 2, more than 50 cents flat, tune up")
+    #expect(display(reading(cents: 50)).status == "+50¢  ▼")
+    #expect(display(reading(cents: 300)).status == ">50¢  ▼")
 }
 
 @Test func manualStringStaysActiveWhenIdle() {
@@ -59,6 +62,15 @@ private func display(_ r: TunerReading, manual: Int? = nil, accidentals: Acciden
 @Test func flatsSettingRenamesNotes() {
     #expect(display(reading(midi: 46, cents: 5), accidentals: .flats).letter == "B♭")
     #expect(display(reading(midi: 46, cents: 5), accidentals: .sharps).letter == "A♯")
+}
+
+@Test func flatTuningsAreSpelledTheSameEverywhere() throws {
+    let halfDown = try #require(Tuning.with(id: "guitar.halfDown"))
+    let d = TunerDisplay(
+        reading: reading(midi: 44, cents: 5), tuning: halfDown, accidentals: .sharps, manualString: nil)
+    #expect(d.letter == "A♭")
+    #expect(halfDown.noteNames(halfDown.spelling(.sharps))[1].letter == "A♭")
+    #expect(halfDown.compactLetters(.sharps) == "E♭A♭D♭G♭B♭E♭")
 }
 
 @Test func tickGeometryCoversEightyDegrees() {

@@ -26,6 +26,16 @@ struct ScreenSnapshotTests {
             named: style == .dark ? "\(screen.rawValue)-dark" : screen.rawValue)
     }
 
+    @Test(arguments: Screen.allCases)
+    func largestText(_ screen: Screen) {
+        assertSnapshot(
+            of: view(screen).tint(Palette.sharpMark).dynamicTypeSize(.accessibility5),
+            as: .image(
+                drawHierarchyInKeyWindow: true, perceptualPrecision: 0.98, layout: .fixed(width: 402, height: 874),
+                traits: UITraitCollection(displayScale: 2)),
+            named: screen.rawValue)
+    }
+
     private func view(_ screen: Screen) -> AnyView {
         Typeface.registerBundledFonts()
         let model = makeModel(screen)

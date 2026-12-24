@@ -2,7 +2,7 @@ import SwiftUI
 import TunerCore
 
 /// Name plus one semitone stepper per string. Each string stays within an octave of the
-/// instrument's standard tuning, so the detector range still fits.
+/// instrument's own tuning and inside the detector's range.
 struct TuningEditor: View {
     let original: Tuning
     /// New tunings start from `original` but never replace it.
@@ -13,8 +13,6 @@ struct TuningEditor: View {
     @State private var name: String
     @State private var notes: [Int]
 
-    private let reference: [Int]
-
     init(original: Tuning, isNew: Bool, accidentals: Accidentals, onSave: @escaping (Tuning) -> Void) {
         self.original = original
         self.isNew = isNew
@@ -22,8 +20,6 @@ struct TuningEditor: View {
         self.onSave = onSave
         _name = State(initialValue: isNew ? "" : original.name)
         _notes = State(initialValue: original.notes)
-        let standard = Tuning.presets(for: original.instrument).first ?? original
-        reference = standard.notes.count == original.notes.count ? standard.notes : original.notes
     }
 
     var body: some View {
@@ -66,25 +62,27 @@ struct TuningEditor: View {
     private func save() {
         let tuning =
             isNew
-            ? Tuning.custom(name: trimmedName, instrument: original.instrument, notes: notes)
-            : Tuning(id: original.id, name: trimmedName, instrument: original.instrument, notes: notes)
+            ? Tuning.custom(
+                name: trimmedName, instrument: original.instrument, notes: notes, accidentals: original.accidentals)
+            : Tuning(
+                id: original.id, name: trimmedName, instrument: original.instrument, notes: notes,
+                accidentals: original.accidentals)
         onSave(tuning)
         dismiss()
     }
 
     private func stringRow(_ index: Int) -> some View {
         let note = NoteName(midi: notes[index], accidentals: accidentals)
-        let range = (reference[index] - 12)...(reference[index] + 12)
-        return HStack {
-            Text("String \(notes.count - index)")
-                .font(Typeface.ui(17, .medium, relativeTo: .body))
-            Spacer()
+        let range = original.editableRange(string: index)
+        return AdaptiveRow(title: "String \(notes.count - index)") {
             HStack(spacing: 4) {
                 step("−", label: "Lower string \(notes.count - index)", enabled: notes[index] > range.lowerBound) {
                     notes[index] -= 1
                 }
                 Text("\(note.letter)\(note.octave)")
                     .font(Typeface.mono(16, .semibold, relativeTo: .callout))
+                    .lineLimit(1)
+                    .fixedSize()
                     .frame(minWidth: 56)
                     .accessibilityHidden(true)
                 step("+", label: "Raise string \(notes.count - index)", enabled: notes[index] < range.upperBound) {
