@@ -43,7 +43,8 @@ abstract class Snapshots {
 
     @OptIn(ExperimentalRoborazziApi::class)
     protected fun capture(name: String) {
-        val compare = RoborazziOptions.CompareOptions(changeThreshold = 0.002f)
+        // Two dial ticks are ~0.03 % of the screen; a change of their colour must fail.
+        val compare = RoborazziOptions.CompareOptions(changeThreshold = 0.0001f)
         compose.onRoot().captureRoboImage(
             "src/test/snapshots/$name.png",
             RoborazziOptions(

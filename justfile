@@ -98,7 +98,7 @@ build-android:
 test-android:
     #!/usr/bin/env bash
     set -euo pipefail
-    rm -rf artifacts/android-snapshots
+    rm -rf artifacts/android-snapshots android/ui/build/outputs/roborazzi
     {{q}} test-android {{gradle}} :core:test :ui:verifyRoborazziDebug && exit
     mkdir -p artifacts/android-snapshots
     find android/ui/build/outputs/roborazzi -name '*_compare.png' -exec cp {} artifacts/android-snapshots/ \; 2>/dev/null || true
