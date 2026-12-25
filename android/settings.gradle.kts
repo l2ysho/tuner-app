@@ -17,4 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "tuner"
 
 // Dependency direction: core <- audio / ui <- app, as in apple/TunerKit.
-include(":core", ":audio", ":app")
+include(":core", ":audio", ":ui", ":app")

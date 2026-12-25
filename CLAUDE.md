@@ -54,6 +54,7 @@ repo/
 ├── android/                  # Gradle project, Kotlin. Same layers as TunerKit, same names where the idea is the same
 │   ├── app/                  # wiring only
 │   ├── audio/                # JNI over the C ABI, Oboe microphone, NativeTunerEngine
+│   ├── ui/                   # Jetpack Compose views, TunerModel (no audio code)
 │   └── core/                 # pure Kotlin: tunings, note math, TunerDisplay, IntonationCheck, TunerEngine interface
 ├── fixtures/                 # WAV recordings `<note>_<desc>.wav` (git LFS); tests skip while empty
 └── .github/workflows/        # ci.yml: Linux test-dsp + test-core, macOS (xcode-27 runner, Xcode 27.2 = release Xcode) just check

@@ -35,7 +35,7 @@ jobs:
 
       # Pinned to what audio/build.gradle.kts asks for; the runner image has neither.
       - name: Install NDK and CMake
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.31.6" "platforms;android-37.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.31.6" "platforms;android-37.2" > /dev/null
 
       - run: just check-android
 
@@ -67,7 +67,7 @@ jobs:
 
       # Pinned to what audio/build.gradle.kts asks for; the runner image has neither.
       - name: Install NDK and CMake
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.31.6" "platforms;android-37.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "cmake;3.31.6" "platforms;android-37.2" > /dev/null
 
       - run: android/gradlew --project-dir android --console=plain :audio:api36DebugAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
 

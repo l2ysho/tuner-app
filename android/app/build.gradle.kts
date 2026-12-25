@@ -4,7 +4,9 @@ plugins {
 
 android {
     namespace = "sk.riviatech.tuner"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "sk.riviatech.tuner"

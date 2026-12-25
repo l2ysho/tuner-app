@@ -4,7 +4,9 @@ plugins {
 
 android {
     namespace = "sk.riviatech.tuner.audio"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
