@@ -1,0 +1,45 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: [android/**, core/**, justfile, tools/quiet, .github/workflows/android.yml]
+  pull_request:
+    paths: [android/**, core/**, justfile, tools/quiet, .github/workflows/android.yml]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: just check-android
+    runs-on: ubuntu-latest
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends just ninja-build
+
+      - run: just check-android
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-logs
+          path: |
+            build/logs
+            android/*/build/reports

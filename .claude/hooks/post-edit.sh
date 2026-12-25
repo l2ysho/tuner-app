@@ -19,6 +19,9 @@ case "$rel" in
     *.cpp | *.hpp | *.h)
         clang-format -i "$rel"
         ;;
+    android/*.kt | android/*.kts)
+        out=$(just fmt-android 2>&1) || problems+=$(head -20 <<<"$out")
+        ;;
     apple/project.yml)
         problems+=$(xcodegen generate --quiet --spec apple/project.yml 2>&1)
         ;;

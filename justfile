@@ -9,17 +9,27 @@ dd := justfile_directory() / "build/xcode"
 dsp_build := justfile_directory() / "build/dsp-asan"
 project := "apple/Tuner.xcodeproj"
 swift_paths := "apple/Tuner apple/AudioUnit apple/SnapshotTests apple/TunerKit/Package.swift apple/TunerKit/Sources/TunerCore apple/TunerKit/Sources/TunerUI apple/TunerKit/Sources/TunerAudio apple/TunerKit/Tests"
-cpp_files := "git ls-files 'core/*.cpp' 'core/*.hpp' 'core/*.h'"
+cpp_files := "git ls-files 'core/*.cpp' 'core/*.hpp' 'core/*.h' 'android/*.cpp' 'android/*.hpp'"
+gradle := justfile_directory() / "android/gradlew --project-dir android --console=plain"
+export JAVA_HOME := env("JAVA_HOME", `/usr/libexec/java_home -v 21 2>/dev/null || true`)
+export ANDROID_HOME := env("ANDROID_HOME", "/opt/homebrew/share/android-commandlinetools")
 clang_tidy := `brew --prefix llvm 2>/dev/null || echo /usr`  / "bin/clang-tidy"
 
-# Lint, then every test layer, stopping at the first failure.
+# Core and iOS: lint, then every test layer, stopping at the first failure.
 check: lint test-dsp test-core build-app test-app
+    @echo "check passed"
+
+# Core and Android.
+check-android: test-dsp lint-android test-android
     @echo "check passed"
 
 # Format Swift and C++ in place.
 fmt:
     @swift format format -i -r {{swift_paths}}
     @{{cpp_files}} | xargs clang-format -i
+
+fmt-android:
+    @{{gradle}} -q spotlessApply
 
 lint: _configure-dsp
     @{{q}} swift-format swift format lint --strict -r {{swift_paths}}
@@ -75,6 +85,13 @@ upload: gen
     @rm -rf build/release
     @{{q}} archive xcodebuild archive -project {{project}} -scheme Tuner -configuration Release -destination generic/platform=iOS -archivePath build/release/Tuner.xcarchive CODE_SIGNING_ALLOWED=NO
     @{{q}} upload xcodebuild -exportArchive -archivePath build/release/Tuner.xcarchive -exportPath build/release/upload -exportOptionsPlist apple/ExportOptions.plist -allowProvisioningUpdates -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" -authenticationKeyPath "${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8}"
+
+lint-android:
+    @{{q}} lint-android {{gradle}} spotlessCheck
+
+# JVM tests of every Android module.
+test-android:
+    @{{q}} test-android {{gradle}} test
 
 _configure-dsp:
     @[ -f {{dsp_build}}/build.ninja ] || {{q}} configure-dsp cmake -S core -B {{dsp_build}} -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTUNER_SANITIZE=ON -DTUNER_BUILD_TOOLS=OFF
