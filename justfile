@@ -92,6 +92,22 @@ lint-android:
 
 build-android:
     @{{q}} build-android {{gradle}} assembleDebug
+    @{{q}} release-android {{gradle}} :app:bundleRelease :app:assembleRelease
+
+# Sign the release for Google Play (.aab) and for phones without it (.apk) -> build/release-android/.
+# Asks for the key password; nothing stores it.
+sign-android keystore alias="upload": build-android
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=build/release-android
+    apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
+    aab=android/app/build/outputs/bundle/release/app-release.aab
+    rm -rf "$out" && mkdir -p "$out"
+    tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+    jarsigner -keystore "{{keystore}}" -signedjar "$out/freetuner.aab" "$aab" "{{alias}}"
+    "$tools/apksigner" sign --ks "{{keystore}}" --ks-key-alias "{{alias}}" --out "$out/freetuner.apk" "$apk"
+    "$tools/apksigner" verify "$out/freetuner.apk"
+    ls -lh "$out"
 
 # JVM tests of every Android module, snapshots included.
 # A snapshot that differs leaves *_compare.png in artifacts/android-snapshots.

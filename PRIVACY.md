@@ -8,7 +8,7 @@ Effective 24 December 2026.
 
 Freetuner uses the microphone to find the pitch of the note you play. The sound is analysed on your device, in memory, while the app is open. It is never recorded, saved or sent.
 
-You can turn the microphone off at any time in Settings → Privacy & Security → Microphone. Without it the tuner cannot hear anything.
+You can turn the microphone off at any time. iPhone and iPad: Settings → Privacy & Security → Microphone. Android: Settings → Apps → Freetuner → Permissions → Microphone. Without it the tuner cannot hear anything.
 
 ## Settings
 
