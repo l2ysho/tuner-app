@@ -42,8 +42,10 @@ class TunerScreenTest : Snapshots() {
         else -> error(name)
     }
 
-    private fun check(state: String, suffix: String = "", fontScale: Float = 1f) =
-        snapshot("main-$state$suffix", fontScale) { TunerApp(state(state)) }
+    private fun check(state: String, suffix: String = "", fontScale: Float = 1f) {
+        val model = state(state)
+        snapshot("main-$state$suffix", fontScale) { TunerApp(model) }
+    }
 
     private fun light(state: String) {
         device(PHONE)
