@@ -17,9 +17,7 @@ constexpr std::size_t kLength = 48000;
 constexpr float kCutoffHz = 35.0f;
 
 PitchResult detectTail(const synth::Signal &s) {
-    DetectorConfig cfg;
-    cfg.gateDb = -80.0f;
-    PitchDetector d(cfg);
+    PitchDetector d;
     return d.process(s.data() + s.size() - kWindow, kWindow);
 }
 

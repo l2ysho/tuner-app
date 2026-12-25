@@ -102,21 +102,25 @@ TEST_CASE("C API: silence and noise are not voiced", "[capi][golden]") {
     CHECK_FALSE(hiss.voiced);
 }
 
-TEST_CASE("C API: tuner reports string and cents", "[capi]") {
-    tdsp_tuner *tuner = tdsp_tuner_create(nullptr);
-    REQUIRE(tuner);
+TEST_CASE("C API: analyzer reports string and cents", "[capi]") {
+    const std::unique_ptr<tdsp_ring, decltype(&tdsp_ring_destroy)> ring(tdsp_ring_create(1 << 15),
+                                                                        tdsp_ring_destroy);
+    REQUIRE(ring);
+    const std::unique_ptr<tdsp_analyzer, decltype(&tdsp_analyzer_destroy)> analyzer(
+        tdsp_analyzer_create(ring.get(), 48000.0f, 50.0f), tdsp_analyzer_destroy);
+    REQUIRE(analyzer);
     const float strings[] = {82.4069f, 110.0f, 146.832f, 195.998f, 246.942f, 329.628f};
-    tdsp_tuner_set_tuning(tuner, strings, 6);
+    tdsp_analyzer_set_tuning(analyzer.get(), strings, 6);
 
-    const tdsp_pitch flatA{110.0f * std::exp2(-10.0f / 1200.0f), 0.99f, -20.0f, true};
-    tdsp_tuner_state s{};
-    for (int i = 0; i < 5; ++i) {
-        s = tdsp_tuner_push(tuner, flatA, i * 0.01);
-    }
-    CHECK(s.string_index == 1);
-    CHECK(s.midi == 45);
-    CHECK(std::abs(s.cents + 10.0f) < 0.1f);
-    tdsp_tuner_destroy(tuner);
+    tdsp_reading r{};
+    CHECK_FALSE(tdsp_analyzer_poll(analyzer.get(), &r));
+
+    const auto flatA = synth::saw(110.0 * std::exp2(-10.0 / 1200.0), 48000.0, 24000);
+    tdsp_ring_write(ring.get(), flatA.data(), flatA.size());
+    REQUIRE(tdsp_analyzer_poll(analyzer.get(), &r));
+    CHECK(r.string_index == 1);
+    CHECK(r.midi == 45);
+    CHECK(std::abs(r.cents + 10.0f) < 0.5f);
 }
 
 TEST_CASE("C API: process() stays within the per-window time budget", "[capi][timing]") {

@@ -1,66 +1,86 @@
-/// Pulls hops from a `SampleRing`, filters them and runs the pipeline over the latest window.
-/// Not thread-safe: call `poll()` and touch `pipeline` from one queue only.
+import TunerDSPC
+
+/// One analysed hop: the tuner state plus the raw level, ready for the UI.
+public struct TunerReading: Sendable, Equatable {
+    public var midi: Int
+    /// Index into the active tuning, or -1 in chromatic mode.
+    public var stringIndex: Int
+    public var hz: Float
+    public var cents: Float
+    public var voiced: Bool
+    public var locked: Bool
+    public var idle: Bool
+    public var rmsDb: Float
+
+    public init(
+        midi: Int, stringIndex: Int, hz: Float, cents: Float, voiced: Bool, locked: Bool, idle: Bool,
+        rmsDb: Float
+    ) {
+        self.midi = midi
+        self.stringIndex = stringIndex
+        self.hz = hz
+        self.cents = cents
+        self.voiced = voiced
+        self.locked = locked
+        self.idle = idle
+        self.rmsDb = rmsDb
+    }
+
+    public static let idle = TunerReading(
+        midi: -1, stringIndex: -1, hz: 0, cents: 0, voiced: false, locked: false, idle: true,
+        rmsDb: -120)
+}
+
+extension TunerReading {
+    init(_ r: tdsp_reading) {
+        self.init(
+            midi: Int(r.midi), stringIndex: Int(r.string_index), hz: r.hz, cents: r.cents, voiced: r.voiced,
+            locked: r.locked, idle: r.idle, rmsDb: r.rms_db)
+    }
+}
+
+/// Filter, detector and tuner state machine over a `SampleRing`, all in the C++ core.
+/// Not thread-safe: keep every call on one queue.
 public final class Analyzer {
-    public let ring: SampleRing
-    public let pipeline: PitchPipeline
+    /// At 44.1 and 48 kHz. Higher rates use a longer window, so it always spans ~85 ms.
+    public static let windowSize = 4096
+
+    /// Samples between two readings.
     public let hop: Int
-    /// The latest samples, newest last, before and after the high-pass filter. The filter needs a
-    /// continuous stream, so it runs once per hop here and not once per overlapping window.
-    private let raw: UnsafeMutableBufferPointer<Float>
-    private let filtered: UnsafeMutableBufferPointer<Float>
-    private var filled = 0
-    private var processedEnd = 0
+    private let ring: SampleRing
+    private let handle: OpaquePointer
 
-    /// If the reader falls this many hops behind, it analyses only the newest audio.
-    private let maxBacklogHops = 4
-
-    public init(ring: SampleRing, pipeline: PitchPipeline, hop: Int = 512) {
-        precondition(ring.capacity >= pipeline.window * 2 && pipeline.window.isMultiple(of: hop))
+    public init(ring: SampleRing, sampleRate: Double, minHz: Float = 50) {
+        guard let handle = tdsp_analyzer_create(ring.handle, Float(sampleRate), minHz) else {
+            fatalError("tdsp_analyzer_create failed: out of memory")
+        }
         self.ring = ring
-        self.pipeline = pipeline
-        self.hop = hop
-        raw = .allocate(capacity: pipeline.window)
-        filtered = .allocate(capacity: pipeline.window)
-        raw.initialize(repeating: 0)
-        filtered.initialize(repeating: 0)
+        self.handle = handle
+        hop = tdsp_analyzer_hop(handle)
     }
 
-    deinit {
-        raw.deallocate()
-        filtered.deallocate()
-    }
+    deinit { tdsp_analyzer_destroy(handle) }
 
     /// Processes every complete hop that is available and returns the newest reading.
     public func poll() -> TunerReading? {
-        let written = ring.totalWritten
-        let behind = written - processedEnd > maxBacklogHops * hop
-        var latest: TunerReading?
-        while processedEnd + hop <= written {
-            processedEnd += hop
-            guard appendHop() else {
-                // Overwritten before it was read: start again with the newest window.
-                processedEnd = max(processedEnd, written - pipeline.window)
-                filled = 0
-                pipeline.resetFilter()
-                continue
-            }
-            guard filled == pipeline.window, !behind || processedEnd + hop > written else { continue }
-            latest = pipeline.process(
-                UnsafeBufferPointer(raw), filtered: UnsafeBufferPointer(filtered),
-                timestamp: Double(processedEnd) / pipeline.sampleRate)
-        }
-        return latest
+        var reading = tdsp_reading()
+        return tdsp_analyzer_poll(handle, &reading) ? TunerReading(reading) : nil
     }
 
-    private func appendHop() -> Bool {
-        guard let raw = raw.baseAddress, let filtered = filtered.baseAddress else { return false }
-        let kept = pipeline.window - hop
-        raw.update(from: raw + hop, count: kept)
-        filtered.update(from: filtered + hop, count: kept)
-        guard ring.read(endingAt: processedEnd, count: hop, into: raw + kept) else { return false }
-        (filtered + kept).update(from: raw + kept, count: hop)
-        pipeline.filter(UnsafeMutableBufferPointer(start: filtered + kept, count: hop))
-        filled = min(filled + hop, pipeline.window)
-        return true
+    /// Allocates a new detector when the value changes.
+    public func setMinHz(_ minHz: Float) {
+        guard tdsp_analyzer_set_min_hz(handle, minHz) else {
+            fatalError("tdsp_analyzer_set_min_hz failed: out of memory")
+        }
     }
+
+    public func setStrings(_ hz: [Float]) {
+        hz.withUnsafeBufferPointer { tdsp_analyzer_set_tuning(handle, $0.baseAddress, $0.count) }
+    }
+
+    public func setReference(_ a4Hz: Float) { tdsp_analyzer_set_reference(handle, a4Hz) }
+    public func setTolerance(_ cents: Float) { tdsp_analyzer_set_tolerance(handle, cents) }
+    /// -1 = auto string detection.
+    public func setManualString(_ index: Int) { tdsp_analyzer_set_manual_string(handle, Int32(index)) }
+    public func reset() { tdsp_analyzer_reset(handle) }
 }

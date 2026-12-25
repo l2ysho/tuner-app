@@ -1,8 +1,8 @@
 #include "tuner_dsp_c.h"
 
+#include "tuner/analyzer.hpp"
 #include "tuner/detector.hpp"
-#include "tuner/filter.hpp"
-#include "tuner/tuner.hpp"
+#include "tuner/ring.hpp"
 
 #include <new>
 #include <variant>
@@ -11,12 +11,12 @@ struct tdsp_detector {
     std::variant<tuner::PitchDetector, tuner::YinDetector> impl;
 };
 
-struct tdsp_tuner {
-    tuner::Tuner impl;
+struct tdsp_ring {
+    tuner::SampleRing impl;
 };
 
-struct tdsp_highpass {
-    tuner::HighPass impl;
+struct tdsp_analyzer {
+    tuner::Analyzer impl;
 };
 
 namespace {
@@ -32,28 +32,11 @@ tuner::DetectorConfig toCpp(const tdsp_detector_config &c) {
     return out;
 }
 
-tuner::TunerConfig toCpp(const tdsp_tuner_config &c) {
-    tuner::TunerConfig out;
-    out.a4Hz = c.a4_hz;
-    out.toleranceCents = c.tolerance_cents;
-    out.releaseMarginCents = c.release_margin_cents;
-    out.lockHoldSec = c.lock_hold_sec;
-    out.idleAfterSec = c.idle_after_sec;
-    out.emaSlowAlpha = c.ema_slow_alpha;
-    out.emaFastAlpha = c.ema_fast_alpha;
-    out.emaFastCents = c.ema_fast_cents;
-    return out;
-}
-
 tdsp_pitch toC(const tuner::PitchResult &r) { return {r.hz, r.clarity, r.rmsDb, r.voiced}; }
 
-tuner::PitchResult toCpp(const tdsp_pitch &p) {
-    tuner::PitchResult r;
-    r.hz = p.hz;
-    r.clarity = p.clarity;
-    r.rmsDb = p.rms_db;
-    r.voiced = p.voiced;
-    return r;
+tdsp_reading toC(const tuner::Reading &r) {
+    const tuner::TunerState &s = r.state;
+    return {s.midi, s.stringIndex, s.hz, s.cents, r.rmsDb, s.voiced, s.locked, s.idle};
 }
 
 } // namespace
@@ -84,51 +67,66 @@ tdsp_pitch tdsp_detector_process(tdsp_detector *detector, const float *samples, 
     return std::visit([&](auto &d) { return toC(d.process(samples, count)); }, detector->impl);
 }
 
-tdsp_highpass *tdsp_highpass_create(float sample_rate, float cutoff_hz) {
-    return new (std::nothrow) tdsp_highpass{tuner::HighPass(sample_rate, cutoff_hz)};
-}
-
-void tdsp_highpass_destroy(tdsp_highpass *filter) { delete filter; }
-
-void tdsp_highpass_process(tdsp_highpass *filter, float *samples, size_t count) {
-    filter->impl.process(samples, count);
-}
-
-void tdsp_highpass_reset(tdsp_highpass *filter) { filter->impl.reset(); }
-
-tdsp_tuner_config tdsp_tuner_config_default(void) {
-    const tuner::TunerConfig d;
-    return {d.a4Hz,         d.toleranceCents, d.releaseMarginCents, d.lockHoldSec,
-            d.idleAfterSec, d.emaSlowAlpha,   d.emaFastAlpha,       d.emaFastCents};
-}
-
-tdsp_tuner *tdsp_tuner_create(const tdsp_tuner_config *config) {
+tdsp_ring *tdsp_ring_create(size_t capacity) {
     try {
-        return new tdsp_tuner{tuner::Tuner(config ? toCpp(*config) : tuner::TunerConfig{})};
+        return new tdsp_ring{tuner::SampleRing(capacity)};
     } catch (const std::bad_alloc &) {
         return nullptr;
     }
 }
 
-void tdsp_tuner_destroy(tdsp_tuner *tuner) { delete tuner; }
+void tdsp_ring_destroy(tdsp_ring *ring) { delete ring; }
 
-void tdsp_tuner_set_tuning(tdsp_tuner *tuner, const float *string_hz, size_t count) {
-    tuner->impl.setTuning(string_hz, string_hz ? count : 0);
+void tdsp_ring_write(tdsp_ring *ring, const float *samples, size_t count) {
+    ring->impl.write(samples, count);
 }
 
-void tdsp_tuner_set_reference(tdsp_tuner *tuner, float a4_hz) { tuner->impl.setReference(a4_hz); }
-
-void tdsp_tuner_set_tolerance(tdsp_tuner *tuner, float cents) { tuner->impl.setTolerance(cents); }
-
-void tdsp_tuner_set_manual_string(tdsp_tuner *tuner, int index) {
-    tuner->impl.setManualString(index);
+tdsp_analyzer *tdsp_analyzer_create(const tdsp_ring *ring, float sample_rate, float min_hz) {
+    try {
+        return new tdsp_analyzer{tuner::Analyzer(ring->impl, sample_rate, min_hz)};
+    } catch (const std::bad_alloc &) {
+        return nullptr;
+    }
 }
 
-void tdsp_tuner_reset(tdsp_tuner *tuner) { tuner->impl.reset(); }
+void tdsp_analyzer_destroy(tdsp_analyzer *analyzer) { delete analyzer; }
 
-tdsp_tuner_state tdsp_tuner_push(tdsp_tuner *tuner, tdsp_pitch pitch, double timestamp_sec) {
-    const tuner::TunerState s = tuner->impl.push(toCpp(pitch), timestamp_sec);
-    return {s.midi, s.stringIndex, s.hz, s.cents, s.voiced, s.locked, s.idle};
+size_t tdsp_analyzer_hop(const tdsp_analyzer *analyzer) { return analyzer->impl.hop(); }
+
+bool tdsp_analyzer_poll(tdsp_analyzer *analyzer, tdsp_reading *out) {
+    const auto reading = analyzer->impl.poll();
+    if (!reading) {
+        return false;
+    }
+    *out = toC(*reading);
+    return true;
 }
+
+bool tdsp_analyzer_set_min_hz(tdsp_analyzer *analyzer, float min_hz) {
+    try {
+        analyzer->impl.setMinHz(min_hz);
+        return true;
+    } catch (const std::bad_alloc &) {
+        return false;
+    }
+}
+
+void tdsp_analyzer_set_tuning(tdsp_analyzer *analyzer, const float *string_hz, size_t count) {
+    analyzer->impl.tuner().setTuning(string_hz, string_hz ? count : 0);
+}
+
+void tdsp_analyzer_set_reference(tdsp_analyzer *analyzer, float a4_hz) {
+    analyzer->impl.tuner().setReference(a4_hz);
+}
+
+void tdsp_analyzer_set_tolerance(tdsp_analyzer *analyzer, float cents) {
+    analyzer->impl.tuner().setTolerance(cents);
+}
+
+void tdsp_analyzer_set_manual_string(tdsp_analyzer *analyzer, int index) {
+    analyzer->impl.tuner().setManualString(index);
+}
+
+void tdsp_analyzer_reset(tdsp_analyzer *analyzer) { analyzer->impl.tuner().reset(); }
 
 } // extern "C"

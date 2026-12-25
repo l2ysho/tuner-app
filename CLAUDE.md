@@ -19,7 +19,7 @@
 Rules:
 - No logic in `apple/Tuner/` (app target): wiring only.
 - No AVFoundation outside `TunerAudio` (the AUv3 extension excepted).
-- Audio render path (sink block, `tdsp_*_process/push`): no allocation, no locks, no Objective-C messaging, no main-actor isolation.
+- Audio render path (sink block, `tdsp_*_process/write/poll`): no allocation, no locks, no Objective-C messaging, no main-actor isolation.
 - Never hand-edit `.pbxproj`; it is generated and not committed. Change `apple/project.yml`, run `just gen`.
 - DSP changes need a golden test. UI changes need an updated snapshot that you have looked at.
 
@@ -37,7 +37,7 @@ A clean, ad-free guitar tuner for iPhone and iPad (iOS 26+, Liquid Glass), later
 repo/
 ├── CLAUDE.md  justfile  .clang-format .clang-tidy .swift-format .swiftlint.yml
 ├── core/                     # C++20 DSP library, CMake, zero Apple dependencies (also the Android/JNI entry)
-│   ├── include/tuner/ src/   # MPM + YIN detectors, Tuner state machine
+│   ├── include/tuner/ src/   # MPM + YIN detectors, Tuner state machine, SampleRing, Analyzer
 │   ├── capi/                 # tuner_dsp_c.h: the C ABI Swift and JNI use
 │   ├── tests/                # Catch2 + synthetic signals; golden, timing, no-allocation tests
 │   └── tools/bench/          # CLI: detector over WAV/synthetic input, CSV out
@@ -59,7 +59,7 @@ Dependency direction: core ← TunerDSPC ← TunerCore ← TunerUI / TunerAudio 
 
 - Swift reaches C++ only through the **C ABI** (`core/capi`), not C++ interop mode, so no Swift target needs interop flags and JNI can use the same surface.
 - `core/` builds and tests without Xcode (CMake). `TUNERKIT_CORE_ONLY=1 swift test` builds only the platform-independent targets (macOS and Linux).
-- Audio: `AudioSource` (protocol in TunerCore) writes into a lock-free `SampleRing`; `TunerEngine` analyses it on a serial queue every 512 samples. `MicrophoneSource` is the real input; `SyntheticSource` drives demo mode and tests.
+- Audio: `AudioSource` (protocol in TunerCore) writes into a lock-free `SampleRing`; `TunerEngine` polls the C++ `Analyzer` (filter → detector → `Tuner`, one reading every 512 samples) on a serial queue. Ring and analyzer live in `core/`, so iOS and Android share every detection rule. `MicrophoneSource` is the real input; `SyntheticSource` drives demo mode and tests.
 
 ## 3. DSP spec (`core/`)
 

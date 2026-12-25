@@ -16,10 +16,12 @@ if(TUNER_SANITIZE)
 endif()
 
 add_library(tuner_core
+    src/analyzer.cpp
     src/correlator.cpp
     src/detector.cpp
     src/filter.cpp
     src/note.cpp
+    src/ring.cpp
     src/tuner.cpp
 )
 add_library(tuner::core ALIAS tuner_core)
