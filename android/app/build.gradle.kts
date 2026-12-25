@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -16,7 +17,10 @@ android {
         versionName = "0.1.0"
     }
 
-    buildFeatures { buildConfig = true }
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
 
     lint {
         warningsAsErrors = true
@@ -32,4 +36,7 @@ kotlin {
 
 dependencies {
     implementation(project(":audio"))
+    implementation(project(":ui"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.androidx.activity)
 }

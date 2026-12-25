@@ -14,10 +14,6 @@ android {
     testOptions.unitTests.isIncludeAndroidResources = true
 }
 
-roborazzi {
-    outputDir = file("src/test/snapshots")
-}
-
 kotlin {
     jvmToolchain(21)
     explicitApi()
@@ -31,6 +27,9 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity)
     implementation(libs.kotlinx.serialization.json)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.test.junit4)
+    debugImplementation(libs.compose.test.manifest)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)

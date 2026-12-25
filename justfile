@@ -93,9 +93,36 @@ lint-android:
 build-android:
     @{{q}} build-android {{gradle}} assembleDebug
 
-# JVM tests of every Android module.
+# JVM tests of every Android module, snapshots included.
+# A snapshot that differs leaves *_compare.png in artifacts/android-snapshots.
 test-android:
-    @{{q}} test-android {{gradle}} test
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf artifacts/android-snapshots
+    {{q}} test-android {{gradle}} :core:test :ui:verifyRoborazziDebug && exit
+    mkdir -p artifacts/android-snapshots
+    find android/ui/build/outputs/roborazzi -name '*_compare.png' -exec cp {} artifacts/android-snapshots/ \; 2>/dev/null || true
+    exit 1
+
+# Re-record every Android snapshot. Look at each new PNG before committing it.
+record-android-snapshots:
+    @rm -rf android/ui/src/test/snapshots
+    @{{q}} record-android-snapshots {{gradle}} :ui:recordRoborazziDebug
+    @git status --short android/ui/src/test/snapshots
+
+# Launch the app on a running emulator or phone and save artifacts/android.png.
+# state: flat | sharp | intune | idle | sweep (synthetic tone) or live (microphone).
+screenshot-android state="flat": build-android
+    #!/usr/bin/env bash
+    set -euo pipefail
+    adb="$ANDROID_HOME/platform-tools/adb"
+    "$adb" install -r android/app/build/outputs/apk/debug/app-debug.apk >/dev/null
+    "$adb" shell am force-stop sk.riviatech.tuner
+    "$adb" shell am start -W -n sk.riviatech.tuner/.MainActivity --es state "{{state}}" >/dev/null
+    sleep 2
+    mkdir -p artifacts
+    "$adb" exec-out screencap -p > artifacts/android.png
+    echo "artifacts/android.png ({{state}})"
 
 # JNI, engine and microphone tests on a running emulator or phone.
 test-android-device:
