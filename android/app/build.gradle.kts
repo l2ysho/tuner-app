@@ -15,11 +15,23 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // Same as :audio. A library ships x86 too, and the app would crash there without our own code.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     buildFeatures {
         buildConfig = true
         compose = true
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // Readable native crash reports in Play Console.
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
+        }
     }
 
     lint {

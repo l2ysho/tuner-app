@@ -1,6 +1,6 @@
 # Guitar Tuner — project handoff
 
-> App name: **Freetuner** (set once, in `APP_DISPLAY_NAME` in `apple/project.yml`; code and repo still say "tuner"). Bundle ID `sk.riviatech.freetuner`.
+> App name: **Freetuner** (set once, in `APP_DISPLAY_NAME` in `apple/project.yml`; code and repo still say "tuner"). Bundle ID `sk.riviatech.freetuner`. Android: `app_name` in `android/app/src/main/res/values/strings.xml`, application ID `sk.riviatech.tuner` (neutral on purpose: the name may still change).
 > Owner: Richard (senior full-stack dev, new to native iOS — explain Swift/Xcode specifics briefly when they matter).
 > Design canvas (source of truth for UI): https://claude.ai/artifact/Vp4Bv4bNyARAeXGfT2cEz4 → page **"Final — main screen"**.
 
@@ -14,6 +14,7 @@
 - Snapshots are recorded on the iOS 27.2 simulator, iPhone 18 Pro (what CI's `xcode-27` runner has; `tools/simulator` picks it). Another iOS version renders differently and fails every snapshot. Install with `xcodebuild -downloadPlatform iOS`.
 - Snapshot failures write diffs to `artifacts/snapshots/`; open the PNGs. Re-record with `just record-snapshots` and look at every new image before committing it. Android: `just record-android-snapshots`, diffs in `artifacts/android-snapshots/`; any OS can record them.
 - Xcode MCP (`.mcp.json`, `xcrun mcpbridge`) needs Xcode running with the project open and MCP enabled in Xcode → Settings → Intelligence.
+- Google Play: raise `versionCode` in `android/app/build.gradle.kts`, then `just sign-android <keystore>`; Richard types the key password. Needs JDK 21 and `ANDROID_HOME`.
 - TestFlight: bump `CURRENT_PROJECT_VERSION` in `apple/project.yml`, then `just upload`. Signs with an App Store Connect API key: `ASC_KEY_ID` + `ASC_ISSUER_ID` in the untracked `.env`, key at `~/.appstoreconnect/private_keys/AuthKey_<id>.p8`.
 
 Rules:
@@ -25,7 +26,7 @@ Rules:
 
 ## 1. What we are building
 
-A clean, ad-free guitar tuner for iPhone and iPad (iOS 26+, Liquid Glass), later iPhone Duo (foldable), Mac, an AUv3 plugin and Android.
+A clean, ad-free guitar tuner for iPhone and iPad (iOS 26+, Liquid Glass), and for Android 8+ (`android/`), later iPhone Duo (foldable), Mac and an AUv3 plugin.
 
 - **Free**, no ads, no account, no tracking. Audio is analysed on device and never recorded or sent.
 - Portfolio piece: code quality, tests and CI matter as much as features.
@@ -64,6 +65,7 @@ repo/
 Dependency direction: core ← TunerDSPC ← TunerCore ← TunerUI / TunerAudio ← App, AUv3.
 
 - Swift reaches C++ only through the **C ABI** (`core/capi`), not C++ interop mode, so no Swift target needs interop flags and JNI can use the same surface.
+- Android: `NativeSession` (JNI) owns an Oboe stream, a `SampleRing` and an `Analyzer`; `NativeTunerEngine` polls it on its own thread. A change of a detection rule belongs in `core/`, never in Swift or Kotlin.
 - `core/` builds and tests without Xcode (CMake). `TUNERKIT_CORE_ONLY=1 swift test` builds only the platform-independent targets (macOS and Linux).
 - Audio: `AudioSource` (protocol in TunerCore) writes into a lock-free `SampleRing`; `TunerEngine` polls the C++ `Analyzer` (filter → detector → `Tuner`, one reading every 512 samples) on a serial queue. Ring and analyzer live in `core/`, so iOS and Android share every detection rule. `MicrophoneSource` is the real input; `SyntheticSource` drives demo mode and tests.
 
@@ -151,6 +153,13 @@ Real recordings go to `fixtures/` (Richard will record each string clean + with 
 Same structure everywhere: dial centred in free space, keys + toolbar anchored at the bottom, no split at a fold.
 Dial ≈ 62 % of screen width (max 520 pt); keys + toolbar ≈ 74 % (max 620 pt). Phone: dial 350 pt, keys 64 pt tall.
 
+### Android differences
+- Same screens, texts and layout numbers; `ScreenLayout`, `TunerDisplay` and the tunings are Kotlin copies of the Swift code. Change both and keep their tests in step.
+- No Liquid Glass: the bottom bar is a solid panel with a soft shadow. Sheets are Material bottom sheets with our own controls.
+- System back goes one sheet page back, then closes the sheet.
+- The centre column stays centred beside a camera cutout; a low microphone screen drops its icon.
+- Fonts are symlinks to the TunerUI copies.
+
 ### Design tokens
 | Token | Value |
 |---|---|
@@ -179,7 +188,7 @@ Dial ≈ 62 % of screen width (max 520 pt); keys + toolbar ≈ 74 % (max 620 pt)
 | **M3** | Tuning picker + settings sheets, persistence | All settings work and survive relaunch |
 | **M4** | iPad (landscape + portrait) layouts | Matches canvas |
 | **M5** | Polish: accessibility, app icon, App Store metadata, TestFlight | TestFlight build |
-| Later | AUv3 plugin, iPhone Duo layouts, strobe mode, Mac target, Android (Kotlin + Oboe + JNI) | — |
+| Later | AUv3 plugin, iPhone Duo layouts, strobe mode, Mac target | — |
 
 **Start with M0 → M1.** Detection quality is the biggest risk; UI comes after the core is proven.
 
