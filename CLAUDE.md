@@ -7,7 +7,7 @@
 ## 0. Dev loop (read first)
 
 - After every change run the fastest relevant check: `just test-dsp` (C++ core, ~5 s) or `just test-core` (Swift core, ~2 s). UI changes: `just test-app`.
-- Run `just check` before saying a task is done. Never report done with red checks.
+- Run `just check` (core + iOS) or `just check-android` (core + Android) before saying a task is done; both after a change in `core/`. Never report done with red checks.
 - Output is quiet: one `ok` line per step; on failure only the relevant lines plus the log path (`build/logs/<step>.log`).
 - A PostToolUse hook (`.claude/hooks/post-edit.sh`) formats and lints each file you edit. Exit 2 = fix what it printed.
 - See the UI: `just screenshot state=flat` (flat | sharp | intune | idle | sweep | live), then read `artifacts/screen.png`.
@@ -51,8 +51,11 @@ repo/
 │       ├── Sources/TunerCore # tunings, note math, TunerDisplay, AudioSource, TunerEngine (Linux-safe)
 │       ├── Sources/TunerUI   # SwiftUI views, TunerModel, bundled fonts (no AVFoundation)
 │       └── Sources/TunerAudio# MicrophoneSource (AVAudioEngine), permission
+├── android/                  # Gradle project, Kotlin. Same layers as TunerKit, same names where the idea is the same
+│   └── core/                 # pure Kotlin: tunings, note math, TunerDisplay, IntonationCheck, TunerEngine interface
 ├── fixtures/                 # WAV recordings `<note>_<desc>.wav` (git LFS); tests skip while empty
-└── .github/workflows/ci.yml  # Linux: test-dsp + test-core. macOS (xcode-27 runner, Xcode 27.2 = release Xcode): just check
+└── .github/workflows/        # ci.yml: Linux test-dsp + test-core, macOS (xcode-27 runner, Xcode 27.2 = release Xcode) just check
+                              # android.yml: just check-android
 ```
 
 Dependency direction: core ← TunerDSPC ← TunerCore ← TunerUI / TunerAudio ← App, AUv3.
