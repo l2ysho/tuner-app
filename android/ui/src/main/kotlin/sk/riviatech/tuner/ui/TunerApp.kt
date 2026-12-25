@@ -14,6 +14,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 
@@ -24,11 +28,18 @@ public fun TunerApp(model: TunerModel) {
         SystemBars(dark = palette.isDark)
         KeepScreenOn(model.keepAwake)
         if (model.showsTuner) {
-            TunerScreen(model, onTuning = {}, onSettings = {})
+            Tuner(model)
         } else {
             MicrophoneAccess(model)
         }
     }
+}
+
+@Composable
+private fun Tuner(model: TunerModel) {
+    var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
+    TunerScreen(model, onTuning = { sheet = Sheet.TUNING }, onSettings = { sheet = Sheet.SETTINGS })
+    sheet?.let { SheetHost(it, model, onClosed = { sheet = null }) }
 }
 
 @Composable

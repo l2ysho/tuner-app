@@ -3,9 +3,9 @@ package sk.riviatech.tuner.ui
 import org.junit.Test
 
 class MicrophoneScreenTest : Snapshots() {
-    private fun check(name: String, denied: Boolean, fontScale: Float = 1f) = snapshot(name, fontScale) {
+    private fun check(name: String, denied: Boolean, fontScale: Float = 1f) {
         val model = model(micGranted = false).apply { if (denied) micPermissionResult(granted = false) }
-        TunerApp(model)
+        snapshot(name, fontScale) { TunerApp(model) }
     }
 
     @Test
