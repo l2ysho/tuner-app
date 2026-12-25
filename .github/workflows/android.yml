@@ -47,6 +47,7 @@ jobs:
           path: |
             build/logs
             android/*/build/reports
+            artifacts/android-snapshots
 
   device:
     name: device tests (emulator)

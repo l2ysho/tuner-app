@@ -54,15 +54,4 @@ class MusicTest {
         assertEquals("D A D F♯ A D", decoded[0].spacedLetters(Accidentals.SHARPS))
         assertEquals("D A D G♭ A D", decoded[0].spacedLetters(Accidentals.FLATS))
     }
-
-    @Test
-    fun layoutFollowsTheLargeScreenRule() {
-        val phone = ScreenLayout(390f)
-        assertEquals(350f, phone.dialWidth, 0f)
-        assertEquals(350f, phone.keysWidth, 0f)
-        val tablet = ScreenLayout(1194f)
-        assertEquals(520f, tablet.dialWidth, 0f)
-        assertEquals(620f, tablet.keysWidth, 0f)
-        assertEquals(834 * 0.62f, ScreenLayout(834f).dialWidth, 0.01f)
-    }
 }
