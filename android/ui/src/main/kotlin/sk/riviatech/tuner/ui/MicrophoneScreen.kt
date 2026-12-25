@@ -5,17 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -38,23 +36,25 @@ import androidx.compose.ui.unit.em
 /** First launch ("Let’s hear your guitar") and denied ("Microphone is off") screens. */
 @Composable
 internal fun MicrophoneScreen(denied: Boolean, onPrimary: () -> Unit, onNotNow: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(palette.body)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(palette.body).centredSafeArea()) {
+        // A phone on its side has room for the icon or for the text, and the text matters more.
+        MicrophoneContent(denied, isLow = maxHeight < 480.dp, onPrimary, onNotNow)
+    }
+}
+
+@Composable
+private fun MicrophoneContent(denied: Boolean, isLow: Boolean, onPrimary: () -> Unit, onNotNow: () -> Unit) {
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         // Scrolls only when large text does not fit; otherwise the content sits centred.
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
             Arrangement.Center,
             Alignment.CenterHorizontally
         ) {
-            MicrophoneIcon(denied)
+            if (!isLow) MicrophoneIcon(denied)
             Text(
                 if (denied) "Microphone is off" else "Let’s hear your guitar",
-                Modifier.padding(horizontal = 28.dp).padding(top = 36.dp).semantics { heading() },
+                Modifier.padding(horizontal = 28.dp).padding(top = if (isLow) 0.dp else 36.dp).semantics { heading() },
                 color = palette.ink,
                 textAlign = TextAlign.Center,
                 style = Typeface.ui(30, FontWeight.Bold).copy(letterSpacing = (-0.02).em, lineHeight = 1.15.em)
@@ -80,7 +80,7 @@ internal fun MicrophoneScreen(denied: Boolean, onPrimary: () -> Unit, onNotNow: 
             Modifier
                 .widthIn(max = 480.dp)
                 .padding(horizontal = 28.dp)
-                .padding(bottom = if (denied) 8.dp else 44.dp),
+                .padding(bottom = if (denied || isLow) 8.dp else 44.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(

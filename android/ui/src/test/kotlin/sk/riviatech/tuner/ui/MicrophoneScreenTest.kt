@@ -33,6 +33,12 @@ class MicrophoneScreenTest : Snapshots() {
     }
 
     @Test
+    fun deniedOnItsSide() {
+        device("w891dp-h411dp-land-xxhdpi")
+        check("microphoneDenied-landscape", denied = true)
+    }
+
+    @Test
     fun deniedWithTheLargestText() {
         device(PHONE)
         check("microphoneDenied-largestText", denied = true, fontScale = 2f)

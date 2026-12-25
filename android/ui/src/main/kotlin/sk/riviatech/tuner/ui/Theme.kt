@@ -4,6 +4,12 @@ import android.app.UiModeManager
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -18,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -26,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kotlin.math.max
 import sk.riviatech.tuner.core.TuneState
 
 /** Same values as `Palette` in Theme.swift. */
@@ -183,6 +191,16 @@ internal fun prefersHighContrast(): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
     val context = LocalContext.current
     return remember(context) { context.getSystemService(UiModeManager::class.java).contrast >= 0.5f }
+}
+
+/** Safe area with equal sides: a camera cutout on one side must not push the dial off centre. */
+@Composable
+internal fun Modifier.centredSafeArea(): Modifier {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val insets = WindowInsets.safeDrawing
+    val side = with(density) { max(insets.getLeft(this, direction), insets.getRight(this, direction)).toDp() }
+    return windowInsetsPadding(insets.only(WindowInsetsSides.Vertical)).padding(horizontal = side)
 }
 
 /** Mono caps label for section headers and footers ("PRESETS", "NO ADS · …"). */
