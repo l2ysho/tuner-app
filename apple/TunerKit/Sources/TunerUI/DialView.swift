@@ -9,6 +9,8 @@ struct DialView: View {
     /// Strobe band in place of the tick arc.
     var strobe = false
     var frozen = false
+    /// Replaces the spoken reading when there is no audio to read.
+    var accessibilityOverride: String?
 
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -42,7 +44,7 @@ struct DialView: View {
         }
         .frame(width: width, height: Self.baseHeight * scale)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(display.accessibilityLabel)
+        .accessibilityLabel(accessibilityOverride ?? display.accessibilityLabel)
         .accessibilityAddTraits(.updatesFrequently)
     }
 

@@ -1,6 +1,7 @@
 #include "tuner_dsp_c.h"
 
 #include "tuner/detector.hpp"
+#include "tuner/filter.hpp"
 #include "tuner/tuner.hpp"
 
 #include <new>
@@ -12,6 +13,10 @@ struct tdsp_detector {
 
 struct tdsp_tuner {
     tuner::Tuner impl;
+};
+
+struct tdsp_highpass {
+    tuner::HighPass impl;
 };
 
 namespace {
@@ -78,6 +83,18 @@ void tdsp_detector_destroy(tdsp_detector *detector) { delete detector; }
 tdsp_pitch tdsp_detector_process(tdsp_detector *detector, const float *samples, size_t count) {
     return std::visit([&](auto &d) { return toC(d.process(samples, count)); }, detector->impl);
 }
+
+tdsp_highpass *tdsp_highpass_create(float sample_rate, float cutoff_hz) {
+    return new (std::nothrow) tdsp_highpass{tuner::HighPass(sample_rate, cutoff_hz)};
+}
+
+void tdsp_highpass_destroy(tdsp_highpass *filter) { delete filter; }
+
+void tdsp_highpass_process(tdsp_highpass *filter, float *samples, size_t count) {
+    filter->impl.process(samples, count);
+}
+
+void tdsp_highpass_reset(tdsp_highpass *filter) { filter->impl.reset(); }
 
 tdsp_tuner_config tdsp_tuner_config_default(void) {
     const tuner::TunerConfig d;

@@ -52,6 +52,8 @@ struct StringKeys: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityShowsLargeContentViewer { Text("\(name.letter)\(name.octave)") }
         .accessibilityLabel("String \(name.letter) \(name.octave)")
         .accessibilityValue(tuned.contains(index) ? "Tuned" : "")
         .accessibilityHint(manual == index ? "Pinned. Tap to return to automatic." : "Tap to tune only this string.")

@@ -4,6 +4,20 @@ import TunerCore
 
 @testable import TunerUI
 
+/// Fails to start on demand, like an input held by a phone call.
+@MainActor
+private final class BusySource: AudioSource {
+    struct Busy: Error {}
+    var onEvent: (@MainActor (AudioSourceEvent) -> Void)?
+    var busy = false
+    func start(into ring: SampleRing) throws -> Double {
+        if busy { throw Busy() }
+        return 48_000
+    }
+    func stop() {}
+    nonisolated func pump(into ring: SampleRing) {}
+}
+
 @MainActor
 @Suite
 struct TunerModelTests {
@@ -95,5 +109,75 @@ struct TunerModelTests {
         #expect(!model.allTuned)
         lock(model, string: 5)
         #expect(model.allTuned)
+    }
+
+    private func allTunedModel() -> TunerModel {
+        let model = makeModel()
+        for string in 0..<6 { lock(model, string: string) }
+        return model
+    }
+
+    @Test func aNewReferencePitchClearsTunedStrings() {
+        let model = allTunedModel()
+        model.stepA4(1)
+        #expect(model.tunedStrings.isEmpty)
+    }
+
+    @Test func steppingPastTheLimitKeepsTunedStrings() {
+        let model = makeModel()
+        model.a4 = TunerModel.a4Range.upperBound
+        lock(model, string: 0)
+        model.stepA4(1)
+        #expect(model.tunedStrings == [0])
+    }
+
+    @Test func onlyATighterToleranceClearsTunedStrings() {
+        let model = allTunedModel()
+        model.toleranceCents = 5
+        #expect(model.allTuned)
+        model.toleranceCents = 1
+        #expect(model.tunedStrings.isEmpty)
+    }
+
+    @Test func tunedStringsSurviveAShortBreakOnly() {
+        let model = allTunedModel()
+        let start = Date.now
+        model.sceneLeftActive(now: start)
+        model.sceneBecameActive(now: start + 60)
+        #expect(model.allTuned)
+        model.sceneLeftActive(now: start + 60)
+        model.sceneBecameActive(now: start + 60 + TunerModel.tunedStringsLifetime + 1)
+        #expect(model.tunedStrings.isEmpty)
+        model.sceneLeftActive()
+    }
+
+    @Test func aBusyMicrophoneIsRetried() async throws {
+        let source = BusySource()
+        let model = TunerModel(
+            defaults: UserDefaults(suiteName: suite)!, permission: GrantedMicrophonePermission(),
+            makeMicrophone: { source })
+        model.audioRetryDelay = .milliseconds(20)
+        source.busy = true
+        model.sceneBecameActive()
+        #expect(model.statusOverride == "NO MICROPHONE INPUT")
+        #expect(model.accessibilityStatusOverride == "No microphone input")
+
+        source.busy = false
+        for _ in 0..<100 where model.audioUnavailable { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.statusOverride == nil)
+        model.sceneLeftActive()
+    }
+
+    @Test func tappingTheStatusLineRetriesAtOnce() {
+        let source = BusySource()
+        let model = TunerModel(
+            defaults: UserDefaults(suiteName: suite)!, permission: GrantedMicrophonePermission(),
+            makeMicrophone: { source })
+        source.busy = true
+        model.sceneBecameActive()
+        source.busy = false
+        model.resolveMissingAudio()
+        #expect(!model.audioUnavailable)
+        model.sceneLeftActive()
     }
 }

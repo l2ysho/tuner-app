@@ -14,13 +14,17 @@ struct TunerScreen: View {
     var body: some View {
         let display = model.display
         GeometryReader { proxy in
-            let layout = ScreenLayout(width: proxy.size.width)
+            // On an open iPhone Duo the status column insets one side only; balance it so the dial
+            // sits in the middle of the display. A closed one has no room to spare.
+            let inset = proxy.safeAreaInsets
+            let skew = ScreenLayout(width: proxy.size.width).isWide ? inset.trailing - inset.leading : 0
+            let layout = ScreenLayout(width: proxy.size.width - abs(skew))
             VStack(spacing: 0) {
                 Spacer(minLength: 24)
                 VStack(spacing: 16 * layout.dialScale) {
                     DialView(
                         display: display, width: layout.dialWidth, strobe: model.strobe && !reduceMotion,
-                        frozen: model.frozen)
+                        frozen: model.frozen, accessibilityOverride: model.accessibilityStatusOverride)
                     statusLine(display, scale: layout.dialScale)
                 }
                 Spacer(minLength: 24)
@@ -29,7 +33,7 @@ struct TunerScreen: View {
                         Color.clear.frame(height: layout.keyHeight)
                     } else {
                         StringKeys(
-                            names: model.tuning.noteNames(model.accidentals),
+                            names: model.tuning.noteNames(model.tuning.spelling(model.accidentals)),
                             active: display.activeString,
                             manual: model.manualString,
                             tuned: model.tunedStrings,
@@ -37,7 +41,7 @@ struct TunerScreen: View {
                         ) { model.toggleManualString($0) }
                     }
                     ControlBar(
-                        a4: model.a4, tuning: model.tuning,
+                        a4: model.a4, tuning: model.tuning, accidentals: model.accidentals,
                         onReference: { sheet = .settings },
                         onTuning: { sheet = .tuning },
                         onSettings: { sheet = .settings }
@@ -48,6 +52,8 @@ struct TunerScreen: View {
                 .padding(.bottom, 8)
             }
             .frame(maxWidth: .infinity)
+            .padding(.leading, max(0, skew))
+            .padding(.trailing, max(0, -skew))
         }
         .background(Palette.screenTint(display.state).ignoresSafeArea())
         .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: display.state)
@@ -71,15 +77,20 @@ struct TunerScreen: View {
     private func statusLine(_ display: TunerDisplay, scale: CGFloat) -> some View {
         if let override = model.statusOverride {
             Button {
-                model.micSkipped = false
+                model.resolveMissingAudio()
             } label: {
                 Text(override)
                     .font(Typeface.mono(18 * scale, .semibold, relativeTo: .headline))
                     .foregroundStyle(Palette.mutedText)
                     .underline()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .disabled(model.micAccess != .denied)
+            .accessibilityLabel(model.accessibilityStatusOverride ?? override)
+            .accessibilityHint(model.micAccess == .denied ? "Shows how to turn it on." : "Tries again.")
         } else {
             Text(display.status)
                 .font(Typeface.mono(18 * scale, .semibold, relativeTo: .headline))

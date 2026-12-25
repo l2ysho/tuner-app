@@ -65,7 +65,9 @@ Dependency direction: core ← TunerDSPC ← TunerCore ← TunerUI / TunerAudio 
 
 ### Input
 - Mono float32, **48 kHz** (accept 44.1 kHz too; sample rate is a parameter, never hard-coded).
-- Analysis window **4096 samples** (~85 ms @ 48 kHz) — enough periods for low strings down to **B1 ≈ 61.7 Hz** (drop / 7-string).
+- **High-pass** (4th order, 0.7 × detector `minHz`) against rumble and DC. Guitar and ukulele always use it. With `minHz` < 50 Hz (bass, chromatic, low custom tunings) it is only a fallback for an unvoiced window: its onset pulls low strings flat for ~0.5 s.
+- Detector `minHz`: two semitones under the lowest string of the tuning (`Tuning.minHz`). The tuning editor offers no note below A0.
+- Analysis window **4096 samples** (~85 ms @ 48 kHz; 8192 above 48 kHz, 16384 above 96 kHz, hop scales too) — enough periods for low strings down to **B1 ≈ 61.7 Hz** (drop / 7-string).
 - Hop **512–1024 samples** (~10–20 ms) → UI updates at 50–100 Hz.
 
 ### Algorithms
@@ -78,8 +80,9 @@ Dependency direction: core ← TunerDSPC ← TunerCore ← TunerUI / TunerAudio 
 ### Post-processing (`Tuner` state machine)
 - Median of last 5 readings + adaptive EMA on cents: alpha 0.03 for jitter, up to 1.0 for a change ≥ 10 ¢ (cubic in between). Steady display beats speed on tiny peg turns (~0.5 s to settle a 3 ¢ step).
 - `cents = 1200 · log2(f / f_target)`, A4 reference default **440 Hz** (range 415–466, 1 Hz steps).
-- **Lock**: |cents| ≤ tolerance (default **±3 ¢**, options ±1/±3/±5) held for ≥ 200 ms → `locked = true` (marks the string as tuned).
-- Note naming: sharps or flats (user setting).
+- **Lock**: |cents| ≤ tolerance (default **±3 ¢**, options ±1/±3/±5) held for ≥ 200 ms → `locked = true` (marks the string as tuned). The lock holds through unvoiced hops until idle, so the end of a note does not flash flat or sharp.
+- Note naming: sharps or flats (user setting). Half Step Down presets always use flats (`Tuning.spelling`).
+- Green dots are cleared by a new A4, a tighter tolerance or > 10 min in the background.
 - Auto string detection: nearest string of the active tuning; manual string selection overrides it.
 - Idle: no voiced reading for > 1 s → idle state.
 
@@ -131,11 +134,11 @@ Real recordings go to `fixtures/` (Richard will record each string clean + with 
 - `NSMicrophoneUsageDescription`: "The tuner listens to find the note you play. Nothing is recorded or sent."
 
 ### Screens (see canvas, page "Final — main screen")
-1. **Main tuner**: dial with no box — big note letter (+ small octave) inside a thin arc of **21 ticks** (−50…+50 ¢, 5 ¢ per tick, ±80° spread). Only lit ticks take the state colour; centre tick lit when in tune. One status line under it: `−12¢ ▲` / `+18¢ ▼` / `IN TUNE` / `PLAY A STRING`. **The whole screen background tints** with the state. Six string keys at the bottom (active key = ink fill, green dot = already tuned). Bottom **trio toolbar**: A4 circle (`440`) · tuning pill (`Standard EADGBE ⌃⌄`) · settings circle.
+1. **Main tuner**: dial with no box — big note letter (+ small octave) inside a thin arc of **21 ticks** (−50…+50 ¢, 5 ¢ per tick, ±80° spread). Only lit ticks take the state colour; centre tick lit when in tune. One status line under it: `−12¢ ▲` / `+18¢ ▼` / `>50¢ ▲` (off the dial) / `IN TUNE` / `PLAY A STRING`. **The whole screen background tints** with the state. Six string keys at the bottom (active key = ink fill, green dot = already tuned). Bottom **trio toolbar**: A4 circle (`440`) · tuning pill (`Standard EADGBE ⌃⌄`) · settings circle.
 2. **Idle**: neutral background, grey `–`, no lit ticks, no active key.
 3. **Microphone**: first-launch screen ("Let's hear your guitar" · "Continue" · "NOTHING IS RECORDED OR SENT"; never "Allow", App Review rejects it) and denied screen ("Microphone is off" · "Open Settings" · "Not now").
 4. **Tuning picker** (sheet): Guitar / Bass / Ukulele segmented control; presets Standard, Drop D, Half Step Down, Full Step Down, Drop C, DADGAD, Open G. Plain rows with hairline dividers, orange check on the selected one.
-5. **Settings** (sheet): A4 pitch stepper, in-tune range (±1/±3/±5 ¢), note names (sharps/flats), Tools → intonation check, appearance (system / light / dark), meter (dial / strobe), keep screen awake.
+5. **Settings** (sheet): A4 pitch stepper, in-tune range (±1/±3/±5 ¢), note names (sharps/flats), Tools → intonation check, appearance (system / light / dark), meter (dial / strobe), keep screen awake, privacy policy (`PRIVACY.md` on GitHub).
 6. **Trial features** (Nov 2026, kept only if they survive testing): chromatic mode (picker segment), ALL TUNED status, custom tunings (picker → New tuning; long-press to edit/delete), 12th-fret intonation check, strobe meter. Reference tone was tried and dropped. Footer: `NO ADS · NO TRACKING · NO ACCOUNT`.
 
 ### Layout rule for larger screens

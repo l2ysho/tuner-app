@@ -51,6 +51,7 @@ typedef struct {
 
 typedef struct tdsp_detector tdsp_detector;
 typedef struct tdsp_tuner tdsp_tuner;
+typedef struct tdsp_highpass tdsp_highpass;
 
 tdsp_detector_config tdsp_detector_config_default(void);
 /* Returns NULL if allocation fails. */
@@ -58,6 +59,14 @@ tdsp_detector *tdsp_detector_create(tdsp_algorithm algorithm, const tdsp_detecto
 void tdsp_detector_destroy(tdsp_detector *detector);
 /* Real-time safe: no allocation, no locks. Analyses the last `window` samples. */
 tdsp_pitch tdsp_detector_process(tdsp_detector *detector, const float *samples, size_t count);
+
+/* Rumble and DC removal, run over the continuous input before the detector.
+ * Returns NULL if allocation fails. */
+tdsp_highpass *tdsp_highpass_create(float sample_rate, float cutoff_hz);
+void tdsp_highpass_destroy(tdsp_highpass *filter);
+/* Real-time safe, in place. */
+void tdsp_highpass_process(tdsp_highpass *filter, float *samples, size_t count);
+void tdsp_highpass_reset(tdsp_highpass *filter);
 
 tdsp_tuner_config tdsp_tuner_config_default(void);
 tdsp_tuner *tdsp_tuner_create(const tdsp_tuner_config *config);

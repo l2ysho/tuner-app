@@ -11,6 +11,7 @@ FetchContent_MakeAvailable(Catch2)
 
 add_executable(tuner_tests
     detector_test.cpp
+    filter_test.cpp
     note_test.cpp
     tuner_test.cpp
     capi_test.cpp

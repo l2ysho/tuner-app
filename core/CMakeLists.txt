@@ -18,6 +18,7 @@ endif()
 add_library(tuner_core
     src/correlator.cpp
     src/detector.cpp
+    src/filter.cpp
     src/note.cpp
     src/tuner.cpp
 )

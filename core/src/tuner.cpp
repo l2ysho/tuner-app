@@ -47,6 +47,7 @@ void Tuner::clearSmoothing() noexcept {
     currentTargetMidi_ = -1;
     currentString_ = -1;
     inToleranceSinceSec_ = -1.0;
+    state_.locked = false;
 }
 
 float Tuner::foldOctave(float hz) const noexcept {
@@ -108,8 +109,9 @@ Tuner::Target Tuner::targetFor(float hz) const noexcept {
 
 TunerState Tuner::push(const PitchResult &reading, double timestampSec) noexcept {
     if (!reading.voiced || reading.hz <= 0.0f) {
+        // The lock outlives the note until idle: a decaying string or a dropped hop must not
+        // turn "in tune" into a flat or sharp reading.
         state_.voiced = false;
-        state_.locked = false;
         inToleranceSinceSec_ = -1.0;
         if (!state_.idle && timestampSec - lastVoicedSec_ > cfg_.idleAfterSec) {
             clearSmoothing();
