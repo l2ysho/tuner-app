@@ -19,8 +19,8 @@ clang_tidy := `brew --prefix llvm 2>/dev/null || echo /usr`  / "bin/clang-tidy"
 check: lint test-dsp test-core build-app test-app
     @echo "check passed"
 
-# Core and Android.
-check-android: test-dsp lint-android test-android
+# Core and Android. `just test-android-device` adds the tests that need an emulator or a phone.
+check-android: test-dsp lint-android test-android build-android
     @echo "check passed"
 
 # Format Swift and C++ in place.
@@ -87,11 +87,19 @@ upload: gen
     @{{q}} upload xcodebuild -exportArchive -archivePath build/release/Tuner.xcarchive -exportPath build/release/upload -exportOptionsPlist apple/ExportOptions.plist -allowProvisioningUpdates -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" -authenticationKeyPath "${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8}"
 
 lint-android:
-    @{{q}} lint-android {{gradle}} spotlessCheck
+    @{{q}} clang-format bash -o pipefail -c "{{cpp_files}} | xargs clang-format --dry-run --Werror"
+    @{{q}} lint-android {{gradle}} spotlessCheck lintDebug
+
+build-android:
+    @{{q}} build-android {{gradle}} assembleDebug
 
 # JVM tests of every Android module.
 test-android:
     @{{q}} test-android {{gradle}} test
+
+# JNI, engine and microphone tests on a running emulator or phone.
+test-android-device:
+    @{{q}} test-device {{gradle}} connectedDebugAndroidTest
 
 _configure-dsp:
     @[ -f {{dsp_build}}/build.ninja ] || {{q}} configure-dsp cmake -S core -B {{dsp_build}} -G Ninja -DCMAKE_BUILD_TYPE=Debug -DTUNER_SANITIZE=ON -DTUNER_BUILD_TOOLS=OFF
