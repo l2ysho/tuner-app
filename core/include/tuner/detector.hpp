@@ -13,7 +13,8 @@ struct DetectorConfig {
     float minHz = 50.0f;
     float maxHz = 1400.0f;
     float clarityThreshold = 0.9f;
-    float gateDb = -50.0f;
+    // Only drops near-silence; noise is rejected by clarity, not by level.
+    float gateDb = -80.0f;
     float peakThreshold = 0.9f; // MPM: first key maximum within this ratio of the highest
 };
 

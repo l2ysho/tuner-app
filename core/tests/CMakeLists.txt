@@ -10,6 +10,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(Catch2)
 
 add_executable(tuner_tests
+    analyzer_test.cpp
     detector_test.cpp
     filter_test.cpp
     note_test.cpp

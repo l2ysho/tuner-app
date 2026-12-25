@@ -1,7 +1,7 @@
 #ifndef TUNER_DSP_C_H
 #define TUNER_DSP_C_H
 
-/* C ABI over the C++ core: the only surface Swift (and later JNI) sees. */
+/* C ABI over the C++ core: the only surface Swift and JNI see. */
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -28,30 +28,21 @@ typedef struct {
     bool voiced;
 } tdsp_pitch;
 
-typedef struct {
-    float a4_hz;
-    float tolerance_cents;
-    float release_margin_cents;
-    double lock_hold_sec;
-    double idle_after_sec;
-    float ema_slow_alpha;
-    float ema_fast_alpha;
-    float ema_fast_cents;
-} tdsp_tuner_config;
-
+/* One analysed hop. */
 typedef struct {
     int midi;
-    int string_index;
+    int string_index; /* -1 in chromatic mode */
     float hz;
     float cents;
+    float rms_db;
     bool voiced;
     bool locked;
     bool idle;
-} tdsp_tuner_state;
+} tdsp_reading;
 
 typedef struct tdsp_detector tdsp_detector;
-typedef struct tdsp_tuner tdsp_tuner;
-typedef struct tdsp_highpass tdsp_highpass;
+typedef struct tdsp_ring tdsp_ring;
+typedef struct tdsp_analyzer tdsp_analyzer;
 
 tdsp_detector_config tdsp_detector_config_default(void);
 /* Returns NULL if allocation fails. */
@@ -60,26 +51,32 @@ void tdsp_detector_destroy(tdsp_detector *detector);
 /* Real-time safe: no allocation, no locks. Analyses the last `window` samples. */
 tdsp_pitch tdsp_detector_process(tdsp_detector *detector, const float *samples, size_t count);
 
-/* Rumble and DC removal, run over the continuous input before the detector.
- * Returns NULL if allocation fails. */
-tdsp_highpass *tdsp_highpass_create(float sample_rate, float cutoff_hz);
-void tdsp_highpass_destroy(tdsp_highpass *filter);
-/* Real-time safe, in place. */
-void tdsp_highpass_process(tdsp_highpass *filter, float *samples, size_t count);
-void tdsp_highpass_reset(tdsp_highpass *filter);
-
-tdsp_tuner_config tdsp_tuner_config_default(void);
-tdsp_tuner *tdsp_tuner_create(const tdsp_tuner_config *config);
-void tdsp_tuner_destroy(tdsp_tuner *tuner);
-/* Empty tuning = chromatic mode. */
-void tdsp_tuner_set_tuning(tdsp_tuner *tuner, const float *string_hz, size_t count);
-void tdsp_tuner_set_reference(tdsp_tuner *tuner, float a4_hz);
-void tdsp_tuner_set_tolerance(tdsp_tuner *tuner, float cents);
-/* -1 = auto string detection. */
-void tdsp_tuner_set_manual_string(tdsp_tuner *tuner, int index);
-void tdsp_tuner_reset(tdsp_tuner *tuner);
+/* Lock-free ring between one audio thread and one analysis thread. `capacity` must be a power of
+ * two. Returns NULL if allocation fails. */
+tdsp_ring *tdsp_ring_create(size_t capacity);
+void tdsp_ring_destroy(tdsp_ring *ring);
 /* Real-time safe. */
-tdsp_tuner_state tdsp_tuner_push(tdsp_tuner *tuner, tdsp_pitch pitch, double timestamp_sec);
+void tdsp_ring_write(tdsp_ring *ring, const float *samples, size_t count);
+
+/* High-pass filter, detector and tuner state machine over the ring. Use from one thread. The ring
+ * must outlive the analyzer and hold 32768 samples to cover every sample rate.
+ * Returns NULL if allocation fails. */
+tdsp_analyzer *tdsp_analyzer_create(const tdsp_ring *ring, float sample_rate, float min_hz);
+void tdsp_analyzer_destroy(tdsp_analyzer *analyzer);
+/* Samples between two readings at this sample rate. */
+size_t tdsp_analyzer_hop(const tdsp_analyzer *analyzer);
+/* Processes every complete hop and stores the newest reading. False when there is none. */
+bool tdsp_analyzer_poll(tdsp_analyzer *analyzer, tdsp_reading *out);
+/* Lowest pitch to look for. Allocates; false (and no change) if that fails. */
+bool tdsp_analyzer_set_min_hz(tdsp_analyzer *analyzer, float min_hz);
+/* Empty tuning = chromatic mode. */
+void tdsp_analyzer_set_tuning(tdsp_analyzer *analyzer, const float *string_hz, size_t count);
+void tdsp_analyzer_set_reference(tdsp_analyzer *analyzer, float a4_hz);
+void tdsp_analyzer_set_tolerance(tdsp_analyzer *analyzer, float cents);
+/* -1 = auto string detection. */
+void tdsp_analyzer_set_manual_string(tdsp_analyzer *analyzer, int index);
+/* Drops the smoothing history so the next note does not start from the last one. */
+void tdsp_analyzer_reset(tdsp_analyzer *analyzer);
 
 #ifdef __cplusplus
 }

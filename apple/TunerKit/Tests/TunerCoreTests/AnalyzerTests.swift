@@ -15,12 +15,11 @@ private func string(_ hz: Double, sampleRate: Double, count: Int, rumbleHz: Doub
 }
 
 private func lastReading(_ samples: [Float], sampleRate: Double, tuning: Tuning, a4: Float = 440) -> TunerReading? {
-    let ring = SampleRing(capacity: 1 << 15)
-    let pipeline = PitchPipeline(sampleRate: sampleRate, minHz: tuning.minHz(a4: a4))
-    pipeline.setReference(a4)
-    pipeline.setStrings(tuning.frequencies(a4: a4))
-    let hop = TunerEngine.hop * PitchPipeline.rateFactor(sampleRate)
-    let analyzer = Analyzer(ring: ring, pipeline: pipeline, hop: hop)
+    let ring = SampleRing()
+    let analyzer = Analyzer(ring: ring, sampleRate: sampleRate, minHz: tuning.minHz(a4: a4))
+    analyzer.setReference(a4)
+    analyzer.setStrings(tuning.frequencies(a4: a4))
+    let hop = analyzer.hop
     var latest: TunerReading?
     samples.withUnsafeBufferPointer { all in
         for start in stride(from: 0, to: all.count - hop + 1, by: hop) {
@@ -45,11 +44,10 @@ func rumbleDoesNotHideAString(_ rumbleHz: Double) throws {
 func aNewNoteSettlesWithin150Milliseconds(_ id: String) throws {
     let tuning = try #require(Tuning.with(id: id))
     for (index, note) in tuning.notes.enumerated() {
-        let ring = SampleRing(capacity: 1 << 15)
-        let pipeline = PitchPipeline(sampleRate: 48_000, minHz: tuning.minHz(a4: 440))
-        pipeline.setStrings(tuning.frequencies(a4: 440))
-        pipeline.setManualString(index)
-        let analyzer = Analyzer(ring: ring, pipeline: pipeline)
+        let ring = SampleRing()
+        let analyzer = Analyzer(ring: ring, sampleRate: 48_000, minHz: tuning.minHz(a4: 440))
+        analyzer.setStrings(tuning.frequencies(a4: 440))
+        analyzer.setManualString(index)
         let samples =
             [Float](repeating: 0, count: 9600) + string(Double(midiToHz(note)), sampleRate: 48_000, count: 38_400)
         var unsettled = 0
@@ -107,14 +105,4 @@ func everyNoteTheEditorOffersIsDetected(_ tuning: Tuning, _ a4: Float) throws {
     let edited = Tuning.custom(name: "", instrument: .bass, notes: [21, 28, 33, 38, 45])
     #expect(edited.editableRange(string: 0) == 21...35)
     #expect(edited.editableRange(string: 4) == 31...55)
-}
-
-@Test func anOverrunReaderRecovers() {
-    let ring = SampleRing(capacity: 16384)
-    let pipeline = PitchPipeline(sampleRate: 48_000)
-    pipeline.setStrings(Tuning.standard.frequencies(a4: 440))
-    let analyzer = Analyzer(ring: ring, pipeline: pipeline)
-    let samples = string(196, sampleRate: 48_000, count: 40_000)
-    samples.withUnsafeBufferPointer { ring.write($0.baseAddress!, count: $0.count) }
-    #expect(analyzer.poll()?.midi == 55)
 }

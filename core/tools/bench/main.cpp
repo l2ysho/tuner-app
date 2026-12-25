@@ -21,7 +21,7 @@ void usage() {
                  "  --hop <samples>     analysis hop (default 512)\n"
                  "  --target <hz>       report cents against this pitch instead of the nearest "
                  "note\n"
-                 "  --gate <dBFS>       noise gate (default -50)\n"
+                 "  --gate <dBFS>       noise gate (default -80)\n"
                  "  --sr <hz>           sample rate for synth inputs (default 48000)\n"
                  "CSV goes to stdout; timing goes to stderr.\n");
 }
@@ -70,7 +70,7 @@ float centsFor(const tuner::PitchResult &r, float target) {
 int main(int argc, char **argv) {
     std::size_t hop = 512;
     float target = 0.0f;
-    float gate = -50.0f;
+    float gate = tuner::DetectorConfig{}.gateDb;
     float synthRate = 48000.0f;
     std::vector<std::string> inputs;
     for (int i = 1; i < argc; ++i) {

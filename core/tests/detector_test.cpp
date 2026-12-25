@@ -76,10 +76,10 @@ TEMPLATE_TEST_CASE("noise above the gate is never voiced", "[detector]", PitchDe
 
 TEMPLATE_TEST_CASE("signal below the gate is unvoiced", "[detector]", PitchDetector, YinDetector) {
     auto signal = synth::saw(110.0, 48000.0, kWindow);
-    synth::scaleToDb(signal, -60.0);
+    synth::scaleToDb(signal, -90.0);
     const auto result = detect<TestType>(signal);
     CHECK_FALSE(result.voiced);
-    CHECK(result.rmsDb < -50.0f);
+    CHECK(result.rmsDb < -80.0f);
 }
 
 TEMPLATE_TEST_CASE("detune sweep is monotonic without jumps", "[detector]", PitchDetector,

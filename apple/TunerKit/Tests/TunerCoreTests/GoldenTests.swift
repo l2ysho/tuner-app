@@ -4,7 +4,7 @@ import Testing
 @testable import TunerCore
 
 private let sampleRate = 48_000.0
-private let window = PitchPipeline.windowSize
+private let window = Analyzer.windowSize
 
 private func cents(_ hz: Float, _ reference: Double) -> Double { 1200 * log2(Double(hz) / reference) }
 
