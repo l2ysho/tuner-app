@@ -36,9 +36,14 @@ public data class PipelineConfig(
 )
 
 /** Audio input plus analysis. Call it, and get every callback, on the main thread. */
-public interface TunerEngine {
+public interface TunerEngine : AutoCloseable {
     public interface Listener {
         public fun onReading(reading: TunerReading)
+
+        public fun onStarted()
+
+        /** The input cannot be opened, e.g. another app holds it. */
+        public fun onStartFailed()
 
         /** The input was torn down (route change, audio server restart); start again. */
         public fun onInputLost()
@@ -46,10 +51,10 @@ public interface TunerEngine {
 
     public var listener: Listener?
 
-    /** False when the input cannot be opened, e.g. another app holds it. */
-    public fun start(): Boolean
+    /** Restarts when already running. Ends in [Listener.onStarted] or [Listener.onStartFailed]. */
+    public fun start()
 
-    /** No reading arrives after this returns. */
+    /** No callback arrives after this returns. */
     public fun stop()
 
     public fun apply(config: PipelineConfig)

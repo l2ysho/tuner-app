@@ -1,0 +1,4 @@
+<resources>
+    <!-- The app name lives here only; rename the app by changing this line. -->
+    <string name="app_name">Freetuner</string>
+</resources>
